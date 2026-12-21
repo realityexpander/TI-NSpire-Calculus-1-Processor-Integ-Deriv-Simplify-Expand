@@ -1,0 +1,245 @@
+Define LibPriv h_derivative(s,v)=
+Func
+©19.1 Apply derivative rules recursively.
+ Local txt,p,op,a,b,da,db,m,n,n1,u,du
+ txt:=h_strip_parens(s)
+©19.2 Constants differentiate to "0".
+ If h_has_variable(txt,v)=0 Then
+  Return "0"
+ EndIf
+©19.3 Apply top-level sum and difference rules.
+ p:=h_top_operator(txt,1)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=h_strip_parens(left(txt,p-1))
+  b:=h_strip_parens(mid(txt,p+1))
+  da:=h_derivative(a,v)
+  db:=h_derivative(b,v)
+  If op="+" Then
+   If da="0" Then
+    Return db
+   EndIf
+   If db="0" Then
+    Return da
+   EndIf
+   Return da&"+"&db
+  Else
+   If db="0" Then
+    Return da
+   EndIf
+   If da="0" Then
+    Return "-("&db&")"
+   EndIf
+   Return da&"-("&db&")"
+  EndIf
+ EndIf
+©19.4 Use a direct monomial rule for "c*x^n".
+ m:=h_monomial(txt,v)
+ If m[3]="1" Then
+  n:=m[2]
+  If n="0" Then
+   Return "0"
+  EndIf
+  n1:=h_eval_number("("&n&")-1")
+  Return h_format_term(h_eval_number("("&m[1]&")*("&n&")"),v,n1)
+ EndIf
+©19.5 Apply product and quotient rules.
+ p:=h_top_operator(txt,2)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=h_strip_parens(left(txt,p-1))
+  b:=h_strip_parens(mid(txt,p+1))
+  da:=h_derivative(a,v)
+  db:=h_derivative(b,v)
+  If op="*" Then
+   If da="0" Then
+    Return h_scale_expr(a,db)
+   EndIf
+   If db="0" Then
+    Return h_scale_expr(b,da)
+   EndIf
+   Return "("&da&")*("&b&")+("&a&")*("&db&")"
+  Else
+   If db="0" Then
+    Return "("&da&")/("&b&")"
+   EndIf
+   Return "(("&da&")*("&b&")-("&a&")*("&db&"))/("&b&")^(2)"
+  EndIf
+ EndIf
+©19.6 Apply power rules, including constant-base exponentials.
+ p:=h_top_operator(txt,3)
+ If p>0 Then
+  a:=h_strip_parens(left(txt,p-1))
+  b:=h_strip_parens(mid(txt,p+1))
+  da:=h_derivative(a,v)
+  db:=h_derivative(b,v)
+  If h_is_numeric(b)=1 Then
+   n:=h_eval_number(b)
+   n1:=h_eval_number("("&n&")-1")
+   If da="1" Then
+    Return h_wrap_coeff(n)&"*"&h_format_power(a,n1)
+   EndIf
+   Return h_wrap_coeff(n)&"*"&h_format_power(a,n1)&"*("&da&")"
+  EndIf
+  If h_has_variable(a,v)=0 Then
+   If a="e" Then
+    If db="1" Then
+     Return txt
+    EndIf
+    Return "("&txt&")*("&db&")"
+   EndIf
+   If db="1" Then
+    Return "("&txt&")*ln("&a&")"
+   EndIf
+   Return "("&txt&")*ln("&a&")*("&db&")"
+  EndIf
+  Return "("&txt&")*(("&db&")*ln(abs("&a&"))+("&b&")*("&da&")/("&a&"))"
+ EndIf
+©19.7 Apply elementary-function and chain rules.
+ u:=h_function_arg(txt,"sin")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "cos("&u&")"
+  Else
+   Return "cos("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"cos")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "-sin("&u&")"
+  Else
+   Return "-sin("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"tan")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "sec("&u&")^(2)"
+  Else
+   Return "sec("&u&")^(2)*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"sec")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "sec("&u&")*tan("&u&")"
+  Else
+   Return "sec("&u&")*tan("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"csc")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "-csc("&u&")*cot("&u&")"
+  Else
+   Return "-csc("&u&")*cot("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"cot")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "-csc("&u&")^(2)"
+  Else
+   Return "-csc("&u&")^(2)*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"exp")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "exp("&u&")"
+  Else
+   Return "exp("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"ln")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "1/("&u&")"
+  Else
+   Return "("&du&")/("&u&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"log")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "1/("&u&"*ln(10))"
+  Else
+   Return "("&du&")/("&u&"*ln(10))"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"sqrt")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "1/(2*sqrt("&u&"))"
+  Else
+   Return "("&du&")/(2*sqrt("&u&"))"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"asin")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "1/sqrt(1-("&u&")^(2))"
+  Else
+   Return "("&du&")/sqrt(1-("&u&")^(2))"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"acos")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "-1/sqrt(1-("&u&")^(2))"
+  Else
+   Return "-("&du&")/sqrt(1-("&u&")^(2))"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"atan")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "1/(1+("&u&")^(2))"
+  Else
+   Return "("&du&")/(1+("&u&")^(2))"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"sinh")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "cosh("&u&")"
+  Else
+   Return "cosh("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"cosh")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "sinh("&u&")"
+  Else
+   Return "sinh("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"tanh")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "sech("&u&")^(2)"
+  Else
+   Return "sech("&u&")^(2)*("&du&")"
+  EndIf
+ EndIf
+©19.8 Flag an unsupported expression.
+ Return "UNSUPPORTED("&txt&")"
+EndFunc

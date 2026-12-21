@@ -1,0 +1,13 @@
+Define LibPriv h_drop_spaces(s)=
+Func
+©3.1 Remove spaces from the expression.
+ Local i,c,r
+ r:=""
+ For i,1,dim(s)
+  c:=mid(s,i,1)
+  If c≠" " Then
+   r:=r&c
+  EndIf
+ EndFor
+ Return r
+EndFunc

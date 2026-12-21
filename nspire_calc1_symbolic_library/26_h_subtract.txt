@@ -1,0 +1,25 @@
+Define LibPriv h_subtract(a,b,v)=
+Func
+©26.1 Subtract an expanded sum term by term.
+ Local x,y,p,op,l,r,q
+ x:=h_simplify(a,v)
+ y:=h_simplify(b,v)
+©26.2 Apply "A-(B+C)=A-B-C" recursively.
+ p:=h_top_operator(y,1)
+ If p>0 Then
+  op:=mid(y,p,1)
+  l:=left(y,p-1)
+  r:=mid(y,p+1)
+  q:=h_subtract(x,l,v)
+  If op="+" Then
+   Return h_subtract(q,r,v)
+  EndIf
+©26.3 Apply "A-(B-C)=A-B+C" recursively.
+  Return h_simplify(q&"+"&r,v)
+ EndIf
+©26.4 Convert subtraction of a leading negative into addition.
+ If left(y,1)="-" and dim(y)>1 Then
+  Return h_simplify(x&"+"&mid(y,2),v)
+ EndIf
+ Return h_simplify(x&"-"&y,v)
+EndFunc

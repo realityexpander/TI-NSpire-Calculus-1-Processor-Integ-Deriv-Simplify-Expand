@@ -1,0 +1,16 @@
+Define LibPriv h_wrap_coeff(s)=
+Func
+©12.1 Wrap signed or fractional coefficients.
+ Local txt
+ txt:=h_strip_parens(s)
+ If inString(txt,"/")>0 Then
+  Return "("&txt&")"
+ EndIf
+ If left(txt,1)="-" and dim(txt)>1 Then
+  Return "("&txt&")"
+ EndIf
+ If h_top_operator(txt,1)>0 or h_top_operator(txt,2)>0 Then
+  Return "("&txt&")"
+ EndIf
+ Return txt
+EndFunc

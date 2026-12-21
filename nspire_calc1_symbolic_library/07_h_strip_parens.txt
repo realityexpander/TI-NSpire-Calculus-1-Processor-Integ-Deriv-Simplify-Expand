@@ -1,0 +1,30 @@
+Define LibPriv h_strip_parens(s)=
+Func
+©7.1 Remove enclosing pairs of parentheses.
+ Local i,depth,ok,c
+ If dim(s)<2 Then
+  Return s
+ EndIf
+ If left(s,1)≠"(" or right(s,1)≠")" Then
+  Return s
+ EndIf
+ depth:=0
+ ok:=1
+ For i,1,dim(s)
+  c:=mid(s,i,1)
+  If c="(" Then
+   depth:=depth+1
+  EndIf
+  If c=")" Then
+   depth:=depth-1
+  EndIf
+  If depth=0 and i<dim(s) Then
+   ok:=0
+   Exit
+  EndIf
+ EndFor
+ If ok=1 Then
+  Return h_strip_parens(mid(s,2,dim(s)-2))
+ EndIf
+ Return s
+EndFunc

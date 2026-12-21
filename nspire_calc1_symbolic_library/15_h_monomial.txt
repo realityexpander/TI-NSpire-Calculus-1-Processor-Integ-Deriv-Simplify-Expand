@@ -1,0 +1,60 @@
+Define LibPriv h_monomial(s,v)=
+Func
+©15.1 Read the coefficient and exponent of "c*x^n".
+©15.2 The third list item is "1" on success or "0" on failure.
+ Local txt,p,a,b,m,c
+ txt:=h_strip_parens(s)
+ If txt=v Then
+  Return {"1","1","1"}
+ EndIf
+©15.3 Handle a leading unary "-".
+ If left(txt,1)="-" and dim(txt)>1 Then
+  m:=h_monomial(mid(txt,2),v)
+  If m[3]="1" Then
+   c:=h_eval_number("-1*("&m[1]&")")
+   Return {c,m[2],"1"}
+  EndIf
+ EndIf
+©15.4 Handle a simple numeric power of the variable.
+ p:=h_top_operator(txt,3)
+ If p>0 Then
+  a:=h_strip_parens(left(txt,p-1))
+  b:=h_strip_parens(mid(txt,p+1))
+  If a=v and h_is_numeric(b)=1 Then
+   Return {"1",h_eval_number(b),"1"}
+  EndIf
+ EndIf
+©15.5 Handle multiplication by a numeric coefficient.
+ p:=h_top_operator(txt,2)
+ If p>0 and mid(txt,p,1)="*" Then
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  If h_is_numeric(a)=1 Then
+   m:=h_monomial(b,v)
+   If m[3]="1" Then
+    c:=h_eval_number("("&a&")*("&m[1]&")")
+    Return {c,m[2],"1"}
+   EndIf
+  EndIf
+  If h_is_numeric(b)=1 Then
+   m:=h_monomial(a,v)
+   If m[3]="1" Then
+    c:=h_eval_number("("&b&")*("&m[1]&")")
+    Return {c,m[2],"1"}
+   EndIf
+  EndIf
+ EndIf
+©15.6 Handle division of a monomial by a numeric constant.
+ If p>0 and mid(txt,p,1)="/" Then
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  If h_is_numeric(b)=1 Then
+   m:=h_monomial(a,v)
+   If m[3]="1" Then
+    c:=h_eval_number("("&m[1]&")/("&b&")")
+    Return {c,m[2],"1"}
+   EndIf
+  EndIf
+ EndIf
+ Return {"","","0"}
+EndFunc

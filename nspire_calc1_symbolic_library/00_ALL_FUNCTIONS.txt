@@ -1,0 +1,1609 @@
+Define LibPub deriv(s,v)=
+Func
+©1.1 Differentiate an expression.
+©1.2 Input uses CAS-style text such as "2x^2" or "sin(x^2)".
+©1.3 Reduce only the arithmetic used by each rule.
+ Local txt
+©1.4 Normalize implicit multiplication and remove spaces.
+ txt:=h_insert_mult(s,v)
+©1.5 Apply the recursive Calculus I derivative rules.
+ Return h_derivative(txt,v)
+EndFunc
+Define LibPub integ(s,v)=
+Func
+©2.1 Find an indefinite integral.
+©2.2 Input uses CAS-style text such as "(1/2)x" or "1/(2x)".
+©2.3 The integration constant "+ C" is added exactly once here.
+ Local txt,r
+©2.4 Normalize implicit multiplication and remove spaces.
+ txt:=h_insert_mult(s,v)
+©2.5 Apply the recursive Calculus I antiderivative rules.
+ r:=h_integral(txt,v)
+©2.6 Do not append "+ C" to an unsupported result.
+ If left(r,11)="UNSUPPORTED" Then
+  Return r
+ EndIf
+ Return r&" + C"
+EndFunc
+Define LibPriv h_drop_spaces(s)=
+Func
+©3.1 Remove spaces from the expression.
+ Local i,c,r
+ r:=""
+ For i,1,dim(s)
+  c:=mid(s,i,1)
+  If c≠" " Then
+   r:=r&c
+  EndIf
+ EndFor
+ Return r
+EndFunc
+Define LibPriv h_is_letter(c)=
+Func
+©4.1 Test for one lowercase letter.
+ If dim(c)≠1 Then
+  Return 0
+ EndIf
+ If inString("abcdefghijklmnopqrstuvwxyz",c)>0 Then
+  Return 1
+ EndIf
+ Return 0
+EndFunc
+Define LibPriv h_function_at(s,p)=
+Func
+©5.1 Read the function name starting at "p".
+©5.2 Longer names are tested first so "asin(" is not confused with "sin(".
+ Local z
+ z:=mid(s,p)
+ If left(z,5)="sqrt(" Then
+  Return "sqrt"
+ EndIf
+ If left(z,5)="asin(" Then
+  Return "asin"
+ EndIf
+ If left(z,5)="acos(" Then
+  Return "acos"
+ EndIf
+ If left(z,5)="atan(" Then
+  Return "atan"
+ EndIf
+ If left(z,5)="sinh(" Then
+  Return "sinh"
+ EndIf
+ If left(z,5)="cosh(" Then
+  Return "cosh"
+ EndIf
+ If left(z,5)="tanh(" Then
+  Return "tanh"
+ EndIf
+ If left(z,4)="exp(" Then
+  Return "exp"
+ EndIf
+ If left(z,4)="sin(" Then
+  Return "sin"
+ EndIf
+ If left(z,4)="cos(" Then
+  Return "cos"
+ EndIf
+ If left(z,4)="tan(" Then
+  Return "tan"
+ EndIf
+ If left(z,4)="sec(" Then
+  Return "sec"
+ EndIf
+ If left(z,4)="csc(" Then
+  Return "csc"
+ EndIf
+ If left(z,4)="cot(" Then
+  Return "cot"
+ EndIf
+ If left(z,4)="log(" Then
+  Return "log"
+ EndIf
+ If left(z,4)="abs(" Then
+  Return "abs"
+ EndIf
+ If left(z,3)="ln(" Then
+  Return "ln"
+ EndIf
+ Return ""
+EndFunc
+Define LibPriv h_insert_mult(s,v)=
+Func
+©6.1 Make implicit multiplication explicit.
+©6.2 Convert "2x^2" to "2*x^2".
+ Local txt,r,i,c,p,p2,f
+ txt:=h_drop_spaces(s)
+ r:=""
+ For i,1,dim(txt)
+  c:=mid(txt,i,1)
+  p:=""
+  p2:=""
+  If i>1 Then
+   p:=mid(txt,i-1,1)
+  EndIf
+  If i>2 Then
+   p2:=mid(txt,i-2,1)
+  EndIf
+  f:=h_function_at(txt,i)
+©6.3 Insert "*" before an implicit function product such as "2sin(x)".
+  If i>1 and f≠"" Then
+   If inString("0123456789",p)>0 or p=")" Then
+    r:=r&"*"
+   ElseIf p=v and h_is_letter(p2)=0 Then
+    r:=r&"*"
+   EndIf
+  EndIf
+©6.4 Insert "*" before the variable in forms such as "2x" or ")x".
+  If c=v and i>1 Then
+   If inString("0123456789",p)>0 or p=")" Then
+    r:=r&"*"
+   EndIf
+  EndIf
+©6.5 Insert "*" before "(" in forms such as "2(x+1)", "x(x+1)", or ")(".
+  If c="(" and i>1 Then
+   If inString("0123456789",p)>0 or p=")" Then
+    r:=r&"*"
+   ElseIf p=v and h_is_letter(p2)=0 Then
+    r:=r&"*"
+   EndIf
+  EndIf
+  r:=r&c
+ EndFor
+ Return r
+EndFunc
+Define LibPriv h_strip_parens(s)=
+Func
+©7.1 Remove enclosing pairs of parentheses.
+ Local i,depth,ok,c
+ If dim(s)<2 Then
+  Return s
+ EndIf
+ If left(s,1)≠"(" or right(s,1)≠")" Then
+  Return s
+ EndIf
+ depth:=0
+ ok:=1
+ For i,1,dim(s)
+  c:=mid(s,i,1)
+  If c="(" Then
+   depth:=depth+1
+  EndIf
+  If c=")" Then
+   depth:=depth-1
+  EndIf
+  If depth=0 and i<dim(s) Then
+   ok:=0
+   Exit
+  EndIf
+ EndFor
+ If ok=1 Then
+  Return h_strip_parens(mid(s,2,dim(s)-2))
+ EndIf
+ Return s
+EndFunc
+Define LibPriv h_top_operator(s,k)=
+Func
+©8.1 Find an operator outside parentheses.
+©8.2 Use mode 1 for "+ -" or 2 for "* /" or 3 for "^".
+ Local i,depth,c,p,last
+ depth:=0
+ last:=0
+ For i,1,dim(s)
+  c:=mid(s,i,1)
+  If c="(" Then
+   depth:=depth+1
+  EndIf
+  If c=")" Then
+   depth:=depth-1
+  EndIf
+  If depth=0 Then
+   If k=1 and (c="+" or c="-") Then
+    p:=""
+    If i>1 Then
+     p:=mid(s,i-1,1)
+    EndIf
+©8.3 Ignore unary signs such as the "-" in "-x" or "x^(-2)".
+    If i>1 and inString("(+-*/^",p)=0 Then
+     last:=i
+    EndIf
+   EndIf
+   If k=2 and (c="*" or c="/") Then
+    last:=i
+   EndIf
+©8.4 Powers associate to the right, so return the first top-level "^".
+   If k=3 and c="^" Then
+    Return i
+   EndIf
+  EndIf
+ EndFor
+ Return last
+EndFunc
+Define LibPriv h_has_variable(s,v)=
+Func
+©9.1 Find the variable outside function names.
+©9.2 For example variable "x" does not match the "x" inside "exp(".
+ Local i,c,p,n
+ If dim(v)≠1 Then
+  Return 0
+ EndIf
+ For i,1,dim(s)
+  c:=mid(s,i,1)
+  If c=v Then
+   p:=""
+   n:=""
+   If i>1 Then
+    p:=mid(s,i-1,1)
+   EndIf
+   If i<dim(s) Then
+    n:=mid(s,i+1,1)
+   EndIf
+   If h_is_letter(p)=0 and h_is_letter(n)=0 Then
+    Return 1
+   EndIf
+  EndIf
+ EndFor
+ Return 0
+EndFunc
+Define LibPriv h_is_numeric(s)=
+Func
+©10.1 Check numeric characters and parenthesis balance.
+©10.2 Examples include "2", "-3", "1/2", and "(3/4)".
+ Local txt,i,c,depth
+ txt:=h_strip_parens(s)
+ If dim(txt)=0 Then
+  Return 0
+ EndIf
+ depth:=0
+ For i,1,dim(txt)
+  c:=mid(txt,i,1)
+  If inString("0123456789.+-*/^()",c)=0 Then
+   Return 0
+  EndIf
+  If c="(" Then
+   depth:=depth+1
+  EndIf
+  If c=")" Then
+   depth:=depth-1
+  EndIf
+  If depth<0 Then
+   Return 0
+  EndIf
+ EndFor
+ If depth≠0 Then
+  Return 0
+ EndIf
+ Return 1
+EndFunc
+Define LibPriv h_eval_number(s)=
+Func
+©11.1 Evaluate numbers after "h_is_numeric" checks the text.
+©11.2 Use numeric arithmetic for coefficients.
+ If h_is_numeric(s)=0 Then
+  Return ""
+ EndIf
+ Return string(expr(s))
+EndFunc
+Define LibPriv h_wrap_coeff(s)=
+Func
+©12.1 Wrap signed or fractional coefficients.
+ Local txt
+ txt:=h_strip_parens(s)
+ If inString(txt,"/")>0 Then
+  Return "("&txt&")"
+ EndIf
+ If left(txt,1)="-" and dim(txt)>1 Then
+  Return "("&txt&")"
+ EndIf
+ If h_top_operator(txt,1)>0 or h_top_operator(txt,2)>0 Then
+  Return "("&txt&")"
+ EndIf
+ Return txt
+EndFunc
+Define LibPriv h_format_power(b,n)=
+Func
+©13.1 Put parentheses around the exponent.
+ Local q
+ q:=h_eval_number(n)
+ If q="" Then
+  q:=h_strip_parens(n)
+ EndIf
+ If q="0" Then
+  Return "1"
+ EndIf
+ If q="1" Then
+  Return h_strip_parens(b)
+ EndIf
+ If dim(h_strip_parens(b))=1 and h_is_letter(h_strip_parens(b))=1 Then
+  Return h_strip_parens(b)&"^("&q&")"
+ EndIf
+ Return "("&h_strip_parens(b)&")^("&q&")"
+EndFunc
+Define LibPriv h_format_term(c,v,n)=
+Func
+©14.1 Format a term of the form "c*x^n".
+©14.2 Fractional coefficients are parenthesized, and powers use the form "^(n)".
+ Local a,p
+ a:=h_eval_number(c)
+ If a="" Then
+  a:=h_strip_parens(c)
+ EndIf
+ p:=h_eval_number(n)
+ If p="" Then
+  p:=h_strip_parens(n)
+ EndIf
+ If a="0" Then
+  Return "0"
+ EndIf
+ If p="0" Then
+  Return a
+ EndIf
+ If p="1" Then
+  If a="1" Then
+   Return v
+  EndIf
+  If a="-1" Then
+   Return "-"&v
+  EndIf
+  Return h_wrap_coeff(a)&v
+ EndIf
+ If a="1" Then
+  Return v&"^("&p&")"
+ EndIf
+ If a="-1" Then
+  Return "-"&v&"^("&p&")"
+ EndIf
+ Return h_wrap_coeff(a)&v&"^("&p&")"
+EndFunc
+Define LibPriv h_monomial(s,v)=
+Func
+©15.1 Read the coefficient and exponent of "c*x^n".
+©15.2 The third list item is "1" on success or "0" on failure.
+ Local txt,p,a,b,m,c
+ txt:=h_strip_parens(s)
+ If txt=v Then
+  Return {"1","1","1"}
+ EndIf
+©15.3 Handle a leading unary "-".
+ If left(txt,1)="-" and dim(txt)>1 Then
+  m:=h_monomial(mid(txt,2),v)
+  If m[3]="1" Then
+   c:=h_eval_number("-1*("&m[1]&")")
+   Return {c,m[2],"1"}
+  EndIf
+ EndIf
+©15.4 Handle a simple numeric power of the variable.
+ p:=h_top_operator(txt,3)
+ If p>0 Then
+  a:=h_strip_parens(left(txt,p-1))
+  b:=h_strip_parens(mid(txt,p+1))
+  If a=v and h_is_numeric(b)=1 Then
+   Return {"1",h_eval_number(b),"1"}
+  EndIf
+ EndIf
+©15.5 Handle multiplication by a numeric coefficient.
+ p:=h_top_operator(txt,2)
+ If p>0 and mid(txt,p,1)="*" Then
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  If h_is_numeric(a)=1 Then
+   m:=h_monomial(b,v)
+   If m[3]="1" Then
+    c:=h_eval_number("("&a&")*("&m[1]&")")
+    Return {c,m[2],"1"}
+   EndIf
+  EndIf
+  If h_is_numeric(b)=1 Then
+   m:=h_monomial(a,v)
+   If m[3]="1" Then
+    c:=h_eval_number("("&b&")*("&m[1]&")")
+    Return {c,m[2],"1"}
+   EndIf
+  EndIf
+ EndIf
+©15.6 Handle division of a monomial by a numeric constant.
+ If p>0 and mid(txt,p,1)="/" Then
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  If h_is_numeric(b)=1 Then
+   m:=h_monomial(a,v)
+   If m[3]="1" Then
+    c:=h_eval_number("("&m[1]&")/("&b&")")
+    Return {c,m[2],"1"}
+   EndIf
+  EndIf
+ EndIf
+ Return {"","","0"}
+EndFunc
+Define LibPriv h_term_ratio(a,b,v)=
+Func
+©16.1 Divide coefficients of matching monomials.
+©16.2 This supports substitution patterns such as "x*cos(x^2)".
+ Local x,y
+ If h_insert_mult(a,v)=h_insert_mult(b,v) Then
+  Return "1"
+ EndIf
+ x:=h_monomial(h_insert_mult(a,v),v)
+ y:=h_monomial(h_insert_mult(b,v),v)
+ If x[3]="1" and y[3]="1" and x[2]=y[2] Then
+  Return h_eval_number("("&x[1]&")/("&y[1]&")")
+ EndIf
+ Return ""
+EndFunc
+Define LibPriv h_scale_expr(c,body)=
+Func
+©17.1 Scale an expression by a number.
+ Local a,p
+ a:=h_eval_number(c)
+ If a="" Then
+  a:=h_strip_parens(c)
+ EndIf
+ If a="0" Then
+  Return "0"
+ EndIf
+ If a="1" Then
+  Return body
+ EndIf
+ If a="-1" Then
+  Return "-("&body&")"
+ EndIf
+©17.2 Keep a direct function result readable, for example "(1/2)*ln(abs(x))".
+ p:=inString(body,"(")
+ If p>1 and right(body,1)=")" and h_top_operator(body,1)=0 and h_top_operator(body,2)=0 Then
+  Return h_wrap_coeff(a)&"*"&body
+ EndIf
+ If h_top_operator(body,3)>0 Then
+  Return h_wrap_coeff(a)&"*"&body
+ EndIf
+ Return h_wrap_coeff(a)&"*("&body&")"
+EndFunc
+Define LibPriv h_function_arg(s,f)=
+Func
+©18.1 Extract the argument of a complete function call.
+ Local txt,n
+ txt:=h_strip_parens(s)
+ n:=dim(f)
+ If left(txt,n+1)≠f&"(" Then
+  Return ""
+ EndIf
+ If right(txt,1)≠")" Then
+  Return ""
+ EndIf
+ Return mid(txt,n+2,dim(txt)-n-2)
+EndFunc
+Define LibPriv h_derivative(s,v)=
+Func
+©19.1 Apply derivative rules recursively.
+ Local txt,p,op,a,b,da,db,m,n,n1,u,du
+ txt:=h_strip_parens(s)
+©19.2 Constants differentiate to "0".
+ If h_has_variable(txt,v)=0 Then
+  Return "0"
+ EndIf
+©19.3 Apply top-level sum and difference rules.
+ p:=h_top_operator(txt,1)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=h_strip_parens(left(txt,p-1))
+  b:=h_strip_parens(mid(txt,p+1))
+  da:=h_derivative(a,v)
+  db:=h_derivative(b,v)
+  If op="+" Then
+   If da="0" Then
+    Return db
+   EndIf
+   If db="0" Then
+    Return da
+   EndIf
+   Return da&"+"&db
+  Else
+   If db="0" Then
+    Return da
+   EndIf
+   If da="0" Then
+    Return "-("&db&")"
+   EndIf
+   Return da&"-("&db&")"
+  EndIf
+ EndIf
+©19.4 Use a direct monomial rule for "c*x^n".
+ m:=h_monomial(txt,v)
+ If m[3]="1" Then
+  n:=m[2]
+  If n="0" Then
+   Return "0"
+  EndIf
+  n1:=h_eval_number("("&n&")-1")
+  Return h_format_term(h_eval_number("("&m[1]&")*("&n&")"),v,n1)
+ EndIf
+©19.5 Apply product and quotient rules.
+ p:=h_top_operator(txt,2)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=h_strip_parens(left(txt,p-1))
+  b:=h_strip_parens(mid(txt,p+1))
+  da:=h_derivative(a,v)
+  db:=h_derivative(b,v)
+  If op="*" Then
+   If da="0" Then
+    Return h_scale_expr(a,db)
+   EndIf
+   If db="0" Then
+    Return h_scale_expr(b,da)
+   EndIf
+   Return "("&da&")*("&b&")+("&a&")*("&db&")"
+  Else
+   If db="0" Then
+    Return "("&da&")/("&b&")"
+   EndIf
+   Return "(("&da&")*("&b&")-("&a&")*("&db&"))/("&b&")^(2)"
+  EndIf
+ EndIf
+©19.6 Apply power rules, including constant-base exponentials.
+ p:=h_top_operator(txt,3)
+ If p>0 Then
+  a:=h_strip_parens(left(txt,p-1))
+  b:=h_strip_parens(mid(txt,p+1))
+  da:=h_derivative(a,v)
+  db:=h_derivative(b,v)
+  If h_is_numeric(b)=1 Then
+   n:=h_eval_number(b)
+   n1:=h_eval_number("("&n&")-1")
+   If da="1" Then
+    Return h_wrap_coeff(n)&"*"&h_format_power(a,n1)
+   EndIf
+   Return h_wrap_coeff(n)&"*"&h_format_power(a,n1)&"*("&da&")"
+  EndIf
+  If h_has_variable(a,v)=0 Then
+   If a="e" Then
+    If db="1" Then
+     Return txt
+    EndIf
+    Return "("&txt&")*("&db&")"
+   EndIf
+   If db="1" Then
+    Return "("&txt&")*ln("&a&")"
+   EndIf
+   Return "("&txt&")*ln("&a&")*("&db&")"
+  EndIf
+  Return "("&txt&")*(("&db&")*ln(abs("&a&"))+("&b&")*("&da&")/("&a&"))"
+ EndIf
+©19.7 Apply elementary-function and chain rules.
+ u:=h_function_arg(txt,"sin")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "cos("&u&")"
+  Else
+   Return "cos("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"cos")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "-sin("&u&")"
+  Else
+   Return "-sin("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"tan")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "sec("&u&")^(2)"
+  Else
+   Return "sec("&u&")^(2)*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"sec")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "sec("&u&")*tan("&u&")"
+  Else
+   Return "sec("&u&")*tan("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"csc")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "-csc("&u&")*cot("&u&")"
+  Else
+   Return "-csc("&u&")*cot("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"cot")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "-csc("&u&")^(2)"
+  Else
+   Return "-csc("&u&")^(2)*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"exp")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "exp("&u&")"
+  Else
+   Return "exp("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"ln")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "1/("&u&")"
+  Else
+   Return "("&du&")/("&u&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"log")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "1/("&u&"*ln(10))"
+  Else
+   Return "("&du&")/("&u&"*ln(10))"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"sqrt")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "1/(2*sqrt("&u&"))"
+  Else
+   Return "("&du&")/(2*sqrt("&u&"))"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"asin")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "1/sqrt(1-("&u&")^(2))"
+  Else
+   Return "("&du&")/sqrt(1-("&u&")^(2))"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"acos")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "-1/sqrt(1-("&u&")^(2))"
+  Else
+   Return "-("&du&")/sqrt(1-("&u&")^(2))"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"atan")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "1/(1+("&u&")^(2))"
+  Else
+   Return "("&du&")/(1+("&u&")^(2))"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"sinh")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "cosh("&u&")"
+  Else
+   Return "cosh("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"cosh")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "sinh("&u&")"
+  Else
+   Return "sinh("&u&")*("&du&")"
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"tanh")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If du="1" Then
+   Return "sech("&u&")^(2)"
+  Else
+   Return "sech("&u&")^(2)*("&du&")"
+  EndIf
+ EndIf
+©19.8 Flag an unsupported expression.
+ Return "UNSUPPORTED("&txt&")"
+EndFunc
+Define LibPriv h_try_usub(f,g,v)=
+Func
+©20.1 Try substitution by matching the inner derivative.
+ Local txt,u,du,n,n1,q,prim,p,a,b
+ txt:=h_strip_parens(g)
+ prim:=""
+ u:=""
+©20.2 Recognize elementary outer functions.
+ u:=h_function_arg(txt,"sin")
+ If u≠"" Then
+  prim:="-cos("&u&")"
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"cos")
+  If u≠"" Then
+   prim:="sin("&u&")"
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"exp")
+  If u≠"" Then
+   prim:="exp("&u&")"
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"sqrt")
+  If u≠"" Then
+   prim:=h_scale_expr("2/3",h_format_power(u,"3/2"))
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"sec")
+  If u≠"" Then
+   prim:="ln(abs(sec("&u&")+tan("&u&")))"
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"csc")
+  If u≠"" Then
+   prim:="-ln(abs(csc("&u&")+cot("&u&")))"
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"tan")
+  If u≠"" Then
+   prim:="-ln(abs(cos("&u&")))"
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"cot")
+  If u≠"" Then
+   prim:="ln(abs(sin("&u&")))"
+  EndIf
+ EndIf
+©20.3 Recognize an outer numeric power such as "(x^2+1)^3".
+ If u="" Then
+  p:=h_top_operator(txt,3)
+  If p>0 Then
+   a:=h_strip_parens(left(txt,p-1))
+   b:=h_strip_parens(mid(txt,p+1))
+   If h_is_numeric(b)=1 Then
+    n:=h_eval_number(b)
+    u:=a
+    If n="-1" Then
+     prim:="ln(abs("&u&"))"
+    Else
+     n1:=h_eval_number("("&n&")+1")
+     prim:=h_scale_expr(h_eval_number("1/("&n1&")"),h_format_power(u,n1))
+    EndIf
+   EndIf
+  EndIf
+ EndIf
+©20.4 Compare f with the derivative of the inner expression.
+ If u="" or prim="" Then
+  Return ""
+ EndIf
+ du:=h_derivative(u,v)
+ If left(du,11)="UNSUPPORTED" Then
+  Return ""
+ EndIf
+ q:=h_term_ratio(f,du,v)
+ If q="" Then
+  Return ""
+ EndIf
+ Return h_scale_expr(q,prim)
+EndFunc
+Define LibPriv h_integral(s,v)=
+Func
+©21.1 Apply integration rules recursively.
+ Local txt,p,op,a,b,ia,ib,m,n,n1,c,u,du,r,den,dm,x,y
+ txt:=h_strip_parens(s)
+©21.2 A constant integrates to the constant times the requested variable.
+ If h_has_variable(txt,v)=0 Then
+  If h_is_numeric(txt)=1 Then
+   Return h_format_term(h_eval_number(txt),v,"1")
+  EndIf
+  Return "("&txt&")*"&v
+ EndIf
+©21.3 Apply linearity to top-level sums and differences.
+ p:=h_top_operator(txt,1)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  ia:=h_integral(a,v)
+  ib:=h_integral(b,v)
+  If left(ia,11)="UNSUPPORTED" or left(ib,11)="UNSUPPORTED" Then
+   Return "UNSUPPORTED("&txt&")"
+  EndIf
+  If op="+" Then
+   Return ia&"+"&ib
+  Else
+   Return ia&"-("&ib&")"
+  EndIf
+ EndIf
+©21.4 Apply the power rule directly to monomials "c*x^n".
+ m:=h_monomial(txt,v)
+ If m[3]="1" Then
+  n:=m[2]
+  If n="-1" Then
+   Return h_scale_expr(m[1],"ln(abs("&v&"))")
+  EndIf
+  n1:=h_eval_number("("&n&")+1")
+  c:=h_eval_number("("&m[1]&")/("&n1&")")
+  Return h_format_term(c,v,n1)
+ EndIf
+©21.5 Recognize a constant numerator over "a*x" and return a logarithm of "x".
+ p:=h_top_operator(txt,2)
+ If p>0 and mid(txt,p,1)="/" Then
+  a:=h_strip_parens(left(txt,p-1))
+  den:=h_strip_parens(mid(txt,p+1))
+  If h_is_numeric(a)=1 Then
+   dm:=h_monomial(den,v)
+   If dm[3]="1" and dm[2]="1" Then
+    c:=h_eval_number("("&a&")/("&dm[1]&")")
+    Return h_scale_expr(c,"ln(abs("&v&"))")
+   EndIf
+©21.6 Recognize a constant numerator over a general linear denominator.
+   du:=h_derivative(den,v)
+   If h_has_variable(du,v)=0 and h_is_numeric(du)=1 and du≠"0" Then
+    c:=h_eval_number("("&a&")/("&du&")")
+    Return h_scale_expr(c,"ln(abs("&den&"))")
+   EndIf
+©21.7 Recognize the inverse-tangent pattern "1/(1+u^2)" when "u'" is constant.
+   p:=h_top_operator(den,1)
+   If p>0 and mid(den,p,1)="+" Then
+    x:=h_strip_parens(left(den,p-1))
+    y:=h_strip_parens(mid(den,p+1))
+    If x="1" Then
+     u:=y
+    ElseIf y="1" Then
+     u:=x
+    Else
+     u:=""
+    EndIf
+    If u≠"" Then
+     p:=h_top_operator(u,3)
+     If p>0 and h_eval_number(mid(u,p+1))="2" Then
+      u:=h_strip_parens(left(u,p-1))
+      du:=h_derivative(u,v)
+      If h_is_numeric(du)=1 and du≠"0" Then
+       c:=h_eval_number("("&a&")/("&du&")")
+       Return h_scale_expr(c,"atan("&u&")")
+      EndIf
+     EndIf
+    EndIf
+   EndIf
+©21.8 Recognize the inverse-sine pattern "1/sqrt(1-u^2)" when "u'" is constant.
+   u:=h_function_arg(den,"sqrt")
+   If u≠"" Then
+    p:=h_top_operator(u,1)
+    If p>0 and mid(u,p,1)="-" and h_strip_parens(left(u,p-1))="1" Then
+     x:=h_strip_parens(mid(u,p+1))
+     p:=h_top_operator(x,3)
+     If p>0 and h_eval_number(mid(x,p+1))="2" Then
+      x:=h_strip_parens(left(x,p-1))
+      du:=h_derivative(x,v)
+      If h_is_numeric(du)=1 and du≠"0" Then
+       c:=h_eval_number("("&a&")/("&du&")")
+       Return h_scale_expr(c,"asin("&x&")")
+      EndIf
+     EndIf
+    EndIf
+   EndIf
+  EndIf
+ EndIf
+©21.9 Apply constant-multiple rules or try a single-factor "u" substitution.
+ p:=h_top_operator(txt,2)
+ If p>0 and mid(txt,p,1)="*" Then
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  If h_has_variable(a,v)=0 and h_is_numeric(a)=1 Then
+   r:=h_integral(b,v)
+   If left(r,11)≠"UNSUPPORTED" Then
+    Return h_scale_expr(a,r)
+   EndIf
+  EndIf
+  If h_has_variable(b,v)=0 and h_is_numeric(b)=1 Then
+   r:=h_integral(a,v)
+   If left(r,11)≠"UNSUPPORTED" Then
+    Return h_scale_expr(b,r)
+   EndIf
+  EndIf
+©21.10 Recognize the basic products "sec(u)*tan(u)" and "csc(u)*cot(u)".
+  u:=h_function_arg(a,"sec")
+  If u≠"" and b="tan("&u&")" Then
+   du:=h_derivative(u,v)
+   If h_is_numeric(du)=1 and du≠"0" Then
+    Return h_scale_expr(h_eval_number("1/("&du&")"),"sec("&u&")")
+   EndIf
+  EndIf
+  u:=h_function_arg(b,"sec")
+  If u≠"" and a="tan("&u&")" Then
+   du:=h_derivative(u,v)
+   If h_is_numeric(du)=1 and du≠"0" Then
+    Return h_scale_expr(h_eval_number("1/("&du&")"),"sec("&u&")")
+   EndIf
+  EndIf
+  u:=h_function_arg(a,"csc")
+  If u≠"" and b="cot("&u&")" Then
+   du:=h_derivative(u,v)
+   If h_is_numeric(du)=1 and du≠"0" Then
+    Return h_scale_expr(h_eval_number("-1/("&du&")"),"csc("&u&")")
+   EndIf
+  EndIf
+  u:=h_function_arg(b,"csc")
+  If u≠"" and a="cot("&u&")" Then
+   du:=h_derivative(u,v)
+   If h_is_numeric(du)=1 and du≠"0" Then
+    Return h_scale_expr(h_eval_number("-1/("&du&")"),"csc("&u&")")
+   EndIf
+  EndIf
+  r:=h_try_usub(a,b,v)
+  If r≠"" Then
+   Return r
+  EndIf
+  r:=h_try_usub(b,a,v)
+  If r≠"" Then
+   Return r
+  EndIf
+ EndIf
+©21.11 Integrate elementary functions whose inner derivative is a numeric constant.
+ u:=h_function_arg(txt,"sin")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   Return h_scale_expr(h_eval_number("-1/("&du&")"),"cos("&u&")")
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"cos")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   Return h_scale_expr(h_eval_number("1/("&du&")"),"sin("&u&")")
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"exp")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   Return h_scale_expr(h_eval_number("1/("&du&")"),"exp("&u&")")
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"tan")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   Return h_scale_expr(h_eval_number("-1/("&du&")"),"ln(abs(cos("&u&")))")
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"cot")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   Return h_scale_expr(h_eval_number("1/("&du&")"),"ln(abs(sin("&u&")))")
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"sec")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   r:="ln(abs(sec("&u&")+tan("&u&")))"
+   Return h_scale_expr(h_eval_number("1/("&du&")"),r)
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"csc")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   r:="ln(abs(csc("&u&")+cot("&u&")))"
+   Return h_scale_expr(h_eval_number("-1/("&du&")"),r)
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"sqrt")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   c:=h_eval_number("2/(3*("&du&"))")
+   Return h_scale_expr(c,h_format_power(u,"3/2"))
+  EndIf
+ EndIf
+©21.12 Integrate a numeric power whose inner derivative is a numeric constant.
+ p:=h_top_operator(txt,3)
+ If p>0 Then
+  a:=h_strip_parens(left(txt,p-1))
+  b:=h_strip_parens(mid(txt,p+1))
+  If h_is_numeric(b)=1 Then
+   n:=h_eval_number(b)
+   If n="2" Then
+    u:=h_function_arg(a,"sec")
+    If u≠"" Then
+     du:=h_derivative(u,v)
+     If h_is_numeric(du)=1 and du≠"0" Then
+      Return h_scale_expr(h_eval_number("1/("&du&")"),"tan("&u&")")
+     EndIf
+    EndIf
+    u:=h_function_arg(a,"csc")
+    If u≠"" Then
+     du:=h_derivative(u,v)
+     If h_is_numeric(du)=1 and du≠"0" Then
+      Return h_scale_expr(h_eval_number("-1/("&du&")"),"cot("&u&")")
+     EndIf
+    EndIf
+   EndIf
+   du:=h_derivative(a,v)
+   If h_is_numeric(du)=1 and du≠"0" Then
+    If n="-1" Then
+     Return h_scale_expr(h_eval_number("1/("&du&")"),"ln(abs("&a&"))")
+    EndIf
+    n1:=h_eval_number("("&n&")+1")
+    c:=h_eval_number("1/(("&du&")*("&n1&"))")
+    Return h_scale_expr(c,h_format_power(a,n1))
+   EndIf
+  EndIf
+©21.13 Integrate constant-base exponentials such as "2^x".
+  If h_has_variable(a,v)=0 Then
+   du:=h_derivative(b,v)
+   If h_is_numeric(du)=1 and du≠"0" Then
+    If a="e" Then
+     Return h_scale_expr(h_eval_number("1/("&du&")"),txt)
+    EndIf
+    Return "("&txt&")/(("&du&")*ln("&a&"))"
+   EndIf
+  EndIf
+ EndIf
+©21.14 Return an explicit marker for patterns outside the bounded rule set.
+ Return "UNSUPPORTED("&txt&")"
+EndFunc
+Define LibPriv h_bounded_int(s,m)=
+Func
+©22.1 Read an integer from "0" through the limit.
+©22.2 Return "-1" for an invalid or large exponent.
+ Local txt,i,c,n
+ txt:=h_strip_parens(s)
+ If dim(txt)=0 Then
+  Return −1
+ EndIf
+ For i,1,dim(txt)
+  c:=mid(txt,i,1)
+  If inString("0123456789",c)=0 Then
+   Return −1
+  EndIf
+ EndFor
+ n:=expr(txt)
+ If n>m Then
+  Return −1
+ EndIf
+ Return n
+EndFunc
+Define LibPriv h_like_terms(s,v)=
+Func
+©23.1 Collect like terms in one variable.
+©23.2 Return "" when any term requires non-polynomial algebra or symbolic identities.
+ Local txt,i,depth,c,p,tpos,tsign,term,m,powr,a,j,k,found,ex,co,out,z
+ txt:=h_strip_parens(h_insert_mult(s,v))
+ ex:={}
+ co:={}
+ depth:=0
+ tpos:=1
+ tsign:=1
+©23.3 Scan top-level additive terms while ignoring signs inside parentheses.
+ For i,1,dim(txt)+1
+  c:=""
+  If i≤dim(txt) Then
+   c:=mid(txt,i,1)
+  EndIf
+  p:=""
+  If i>1 and i≤dim(txt) Then
+   p:=mid(txt,i-1,1)
+  EndIf
+  If i=dim(txt)+1 or (depth=0 and i>tpos and (c="+" or c="-") and inString("(+-*/^",p)=0) Then
+   term:=h_strip_parens(mid(txt,tpos,i-tpos))
+   If dim(term)=0 Then
+    Return ""
+   EndIf
+©23.4 Convert each term into a coefficient and exponent.
+   If h_is_numeric(term)=1 Then
+    powr:="0"
+    a:=h_eval_number(term)
+   Else
+    m:=h_monomial(h_insert_mult(term,v),v)
+    If m[3]≠"1" Then
+     Return ""
+    EndIf
+    a:=m[1]
+    powr:=m[2]
+   EndIf
+   If tsign=−1 Then
+    a:=h_eval_number("-1*("&a&")")
+   EndIf
+©23.5 Accumulate coefficients for matching exponents in first-seen order.
+   found:=0
+   For j,1,dim(ex)
+    If ex[j]=powr Then
+     co[j]:=h_eval_number("("&co[j]&")+("&a&")")
+     found:=1
+     Exit
+    EndIf
+   EndFor
+   If found=0 Then
+    ex:=augment(ex,{powr})
+    co:=augment(co,{a})
+   EndIf
+   If i≤dim(txt) Then
+    If c="-" Then
+     tsign:=−1
+    Else
+     tsign:=1
+    EndIf
+    tpos:=i+1
+   EndIf
+  EndIf
+  If i≤dim(txt) Then
+   If c="(" Then
+    depth:=depth+1
+   EndIf
+   If c=")" Then
+    depth:=depth-1
+   EndIf
+  EndIf
+ EndFor
+©23.6 Rebuild the reduced polynomial without reordering its powers.
+ out:=""
+ For k,1,dim(ex)
+  If co[k]≠"0" Then
+   If left(co[k],1)="-" Then
+    z:=h_format_term(mid(co[k],2),v,ex[k])
+    If out="" Then
+     out:="-"&z
+    Else
+     out:=out&"-"&z
+    EndIf
+   Else
+    z:=h_format_term(co[k],v,ex[k])
+    If out="" Then
+     out:=z
+    Else
+     out:=out&"+"&z
+    EndIf
+   EndIf
+  EndIf
+ EndFor
+ If out="" Then
+  Return "0"
+ EndIf
+ Return out
+EndFunc
+Define LibPriv h_simplify(s,v)=
+Func
+©24.1 Simplify one expression recursively.
+ Local txt,p,op,a,b,sa,sb,ma,mb,c,n,u
+ txt:=h_strip_parens(h_insert_mult(s,v))
+ If dim(txt)=0 Then
+  Return txt
+ EndIf
+©24.2 Reduce expressions that contain numeric arithmetic only.
+ If h_is_numeric(txt)=1 Then
+  Return h_eval_number(txt)
+ EndIf
+©24.3 Simplify a leading unary minus without distributing it through a sum.
+ If left(txt,1)="-" and dim(txt)>1 Then
+  sa:=h_simplify(mid(txt,2),v)
+  If sa="0" Then
+   Return "0"
+  EndIf
+  If h_is_numeric(sa)=1 Then
+   Return h_eval_number("-("&sa&")")
+  EndIf
+  Return "-("&sa&")"
+ EndIf
+©24.4 Simplify top-level sums and differences.
+ p:=h_top_operator(txt,1)
+ If p>0 Then
+  u:=h_like_terms(txt,v)
+  If u≠"" Then
+   Return u
+  EndIf
+  op:=mid(txt,p,1)
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  sa:=h_simplify(a,v)
+  sb:=h_simplify(b,v)
+  If h_is_numeric(sa)=1 and h_is_numeric(sb)=1 Then
+   Return h_eval_number("("&sa&")"&op&"("&sb&")")
+  EndIf
+  If op="+" Then
+   If sa="0" Then
+    Return sb
+   EndIf
+   If sb="0" Then
+    Return sa
+   EndIf
+  Else
+   If sb="0" Then
+    Return sa
+   EndIf
+   If sa=sb Then
+    Return "0"
+   EndIf
+  EndIf
+©24.5 Combine two directly adjacent monomials with the same exponent.
+  ma:=h_monomial(h_insert_mult(sa,v),v)
+  mb:=h_monomial(h_insert_mult(sb,v),v)
+  If ma[3]="1" and mb[3]="1" and ma[2]=mb[2] Then
+   If op="+" Then
+    c:=h_eval_number("("&ma[1]&")+("&mb[1]&")")
+   Else
+    c:=h_eval_number("("&ma[1]&")-("&mb[1]&")")
+   EndIf
+   Return h_format_term(c,v,ma[2])
+  EndIf
+©24.6 Combine two identical adjacent non-monomial terms only for addition.
+  If op="+" and sa=sb Then
+   Return "2*("&sa&")"
+  EndIf
+  If op="+" Then
+   Return sa&"+"&sb
+  EndIf
+  Return sa&"-("&sb&")"
+ EndIf
+©24.7 Simplify top-level multiplication and division.
+ p:=h_top_operator(txt,2)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  sa:=h_simplify(a,v)
+  sb:=h_simplify(b,v)
+  If op="*" Then
+   If sa="0" or sb="0" Then
+    Return "0"
+   EndIf
+   If sa="1" Then
+    Return sb
+   EndIf
+   If sb="1" Then
+    Return sa
+   EndIf
+   If h_is_numeric(sa)=1 and h_is_numeric(sb)=1 Then
+    Return h_eval_number("("&sa&")*("&sb&")")
+   EndIf
+©24.8 Multiply monomials and numeric coefficients when the pattern is unambiguous.
+   ma:=h_monomial(h_insert_mult(sa,v),v)
+   mb:=h_monomial(h_insert_mult(sb,v),v)
+   If ma[3]="1" and mb[3]="1" Then
+    c:=h_eval_number("("&ma[1]&")*("&mb[1]&")")
+    n:=h_eval_number("("&ma[2]&")+("&mb[2]&")")
+    Return h_format_term(c,v,n)
+   EndIf
+   If h_is_numeric(sa)=1 and mb[3]="1" Then
+    c:=h_eval_number("("&sa&")*("&mb[1]&")")
+    Return h_format_term(c,v,mb[2])
+   EndIf
+   If h_is_numeric(sb)=1 and ma[3]="1" Then
+    c:=h_eval_number("("&sb&")*("&ma[1]&")")
+    Return h_format_term(c,v,ma[2])
+   EndIf
+   Return "("&sa&")*("&sb&")"
+  Else
+   If sb="1" Then
+    Return sa
+   EndIf
+   If h_is_numeric(sa)=1 and h_is_numeric(sb)=1 and sb≠"0" Then
+    Return h_eval_number("("&sa&")/("&sb&")")
+   EndIf
+©24.9 Divide a monomial by a known nonzero numeric constant.
+   ma:=h_monomial(h_insert_mult(sa,v),v)
+   If ma[3]="1" and h_is_numeric(sb)=1 and sb≠"0" Then
+    c:=h_eval_number("("&ma[1]&")/("&sb&")")
+    Return h_format_term(c,v,ma[2])
+   EndIf
+   Return "("&sa&")/("&sb&")"
+  EndIf
+ EndIf
+©24.10 Simplify powers only when the change is algebraically local and safe.
+ p:=h_top_operator(txt,3)
+ If p>0 Then
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  sa:=h_simplify(a,v)
+  sb:=h_simplify(b,v)
+  If sb="1" Then
+   Return sa
+  EndIf
+  If sb="0" and sa≠"0" Then
+   Return "1"
+  EndIf
+  If sa="1" Then
+   Return "1"
+  EndIf
+  Return h_format_power(sa,sb)
+ EndIf
+©24.11 Simplify arguments of supported elementary functions without applying identities.
+ u:=h_function_arg(txt,"sqrt")
+ If u≠"" Then
+  Return "sqrt("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"asin")
+ If u≠"" Then
+  Return "asin("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"acos")
+ If u≠"" Then
+  Return "acos("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"atan")
+ If u≠"" Then
+  Return "atan("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"sinh")
+ If u≠"" Then
+  Return "sinh("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"cosh")
+ If u≠"" Then
+  Return "cosh("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"tanh")
+ If u≠"" Then
+  Return "tanh("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"exp")
+ If u≠"" Then
+  Return "exp("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"sin")
+ If u≠"" Then
+  Return "sin("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"cos")
+ If u≠"" Then
+  Return "cos("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"tan")
+ If u≠"" Then
+  Return "tan("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"sec")
+ If u≠"" Then
+  Return "sec("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"csc")
+ If u≠"" Then
+  Return "csc("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"cot")
+ If u≠"" Then
+  Return "cot("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"log")
+ If u≠"" Then
+  Return "log("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"abs")
+ If u≠"" Then
+  Return "abs("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"ln")
+ If u≠"" Then
+  Return "ln("&h_simplify(u,v)&")"
+ EndIf
+©24.12 Keep unrecognized expressions unchanged.
+ Return txt
+EndFunc
+Define LibPub simplify(s,v)=
+Func
+©25.1 Simplify supported Calculus I expressions.
+©25.2 Input uses CAS-style text such as "2x+3x" with a one-letter variable.
+©25.3 This is not a full CAS simplifier and intentionally avoids domain-changing identities.
+ Local txt
+©25.4 Normalize implicit multiplication and remove spaces.
+ txt:=h_insert_mult(s,v)
+©25.5 Apply conservative recursive simplification rules.
+ Return h_simplify(txt,v)
+EndFunc
+Define LibPriv h_subtract(a,b,v)=
+Func
+©26.1 Subtract an expanded sum term by term.
+ Local x,y,p,op,l,r,q
+ x:=h_simplify(a,v)
+ y:=h_simplify(b,v)
+©26.2 Apply "A-(B+C)=A-B-C" recursively.
+ p:=h_top_operator(y,1)
+ If p>0 Then
+  op:=mid(y,p,1)
+  l:=left(y,p-1)
+  r:=mid(y,p+1)
+  q:=h_subtract(x,l,v)
+  If op="+" Then
+   Return h_subtract(q,r,v)
+  EndIf
+©26.3 Apply "A-(B-C)=A-B+C" recursively.
+  Return h_simplify(q&"+"&r,v)
+ EndIf
+©26.4 Convert subtraction of a leading negative into addition.
+ If left(y,1)="-" and dim(y)>1 Then
+  Return h_simplify(x&"+"&mid(y,2),v)
+ EndIf
+ Return h_simplify(x&"-"&y,v)
+EndFunc
+Define LibPriv h_distribute(a,b,v)=
+Func
+©27.1 Distribute a product over sums or differences.
+ Local x,y,p,op,l,r,q1,q2
+ x:=h_simplify(a,v)
+ y:=h_simplify(b,v)
+©27.2 Distribute the left factor first.
+ p:=h_top_operator(x,1)
+ If p>0 Then
+  op:=mid(x,p,1)
+  l:=left(x,p-1)
+  r:=mid(x,p+1)
+  q1:=h_distribute(l,y,v)
+  q2:=h_distribute(r,y,v)
+  If op="+" Then
+   Return h_simplify(q1&"+"&q2,v)
+  EndIf
+  Return h_subtract(q1,q2,v)
+ EndIf
+©27.3 Then distribute the right factor.
+ p:=h_top_operator(y,1)
+ If p>0 Then
+  op:=mid(y,p,1)
+  l:=left(y,p-1)
+  r:=mid(y,p+1)
+  q1:=h_distribute(x,l,v)
+  q2:=h_distribute(x,r,v)
+  If op="+" Then
+   Return h_simplify(q1&"+"&q2,v)
+  EndIf
+  Return h_subtract(q1,q2,v)
+ EndIf
+©27.4 Simplify each product.
+ Return h_simplify("("&x&")*("&y&")",v)
+EndFunc
+Define LibPriv h_expand(s,v)=
+Func
+©28.1 Expand products and small integer powers.
+ Local txt,p,op,a,b,ea,eb,n,i,r,u
+ txt:=h_strip_parens(s)
+©28.2 Expand each side of a top-level sum or difference.
+ p:=h_top_operator(txt,1)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  ea:=h_expand(a,v)
+  eb:=h_expand(b,v)
+  If op="+" Then
+   Return h_simplify(ea&"+"&eb,v)
+  EndIf
+  Return h_subtract(ea,eb,v)
+ EndIf
+©28.3 Distribute products and keep quotients.
+ p:=h_top_operator(txt,2)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  ea:=h_expand(a,v)
+  eb:=h_expand(b,v)
+  If op="*" Then
+   Return h_distribute(ea,eb,v)
+  EndIf
+  Return h_simplify("("&ea&")/("&eb&")",v)
+ EndIf
+©28.4 Expand powers from "^0" through "^6" by repeated distribution.
+ p:=h_top_operator(txt,3)
+ If p>0 Then
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  ea:=h_expand(a,v)
+  n:=h_bounded_int(b,6)
+  If n=0 Then
+   Return "1"
+  EndIf
+  If n=1 Then
+   Return ea
+  EndIf
+  If n>1 Then
+   r:=ea
+   For i,2,n
+    r:=h_distribute(r,ea,v)
+   EndFor
+   Return h_simplify(r,v)
+  EndIf
+  Return h_format_power(ea,b)
+ EndIf
+©28.5 Do not expand through elementary-function boundaries.
+ u:=h_function_arg(txt,"sqrt")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"asin")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"acos")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"atan")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"sinh")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"cosh")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"tanh")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"exp")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"sin")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"cos")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"tan")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"sec")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"csc")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"cot")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"log")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"abs")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"ln")
+ If u≠"" Then
+  Return txt
+ EndIf
+©28.6 Apply only local cleanup to an atomic or unsupported structure.
+ Return h_simplify(txt,v)
+EndFunc
+Define LibPub expand_(s,v)=
+Func
+©29.1 Expand polynomial products and powers.
+©29.2 Products distribute over sums and powers through "^6" are expanded.
+©29.3 Quotient algebra, identities, factoring, and function transformations are not attempted.
+ Local txt
+©29.4 Normalize implicit multiplication and remove spaces.
+ txt:=h_insert_mult(s,v)
+©29.5 Expand and then apply only the bounded simplifier.
+ Return h_simplify(h_expand(txt,v),v)
+EndFunc

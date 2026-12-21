@@ -1,0 +1,19 @@
+TI-Nspire CX II NON-CAS simplify and expand_ Notes page
+Supported examples
+1. simplify("2x+3x","x") -> "5x"
+2. simplify("x*x","x") -> "x^(2)"
+3. expand_("(x+1)*(x+2)","x") -> "x^(2)+3x+2"
+4. expand_("(2x-3)^3","x") -> "8x^(3)-36x^(2)+54x-27"
+Limits of the simplifier and expander
+5. simplify("sin(x)^2+cos(x)^2","x") -> "(sin(x))^(2)+(cos(x))^(2)"
+   The result keeps both squares. The identity gives "1".
+6. simplify("(x^2-1)/(x-1)","x") -> "(x^(2)-1)/(x-1)"
+   No factoring and symbolic cancellation.
+7. simplify("1/x+1/(x+1)","x") -> "(1)/(x)+(1)/(x+1)"
+   No symbolic common-denominator engine.
+8. simplify("sqrt(x^2)","x") -> "sqrt(x^(2))"
+   No domain-aware radical rewrite to "abs(x)".
+9. simplify("(x^2)^3","x") -> "(x^(2))^(3)"
+   Nested symbolic powers are not combined into "x^(6)".
+10. expand_("(x+1)^7","x") -> "(x+1)^(7)"
+   Polynomial power expansion is intentionally capped at exponent "6".

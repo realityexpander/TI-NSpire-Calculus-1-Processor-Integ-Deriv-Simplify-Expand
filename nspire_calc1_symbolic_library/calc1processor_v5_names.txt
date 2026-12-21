@@ -1,0 +1,28 @@
+V5 helper names by Program Editor page
+Each name starts with h_ and is private. Public names stay the same.
+Page   V4 name        V5 name           Purpose
+1.3    calc_clean     h_drop_spaces     Remove spaces from the expression.
+1.4    calc_alpha     h_is_letter       Test for one lowercase letter.
+1.5    calc_funat     h_function_at     Read the function name starting at "p".
+1.6    calc_norm      h_insert_mult     Make implicit multiplication explicit.
+1.7    calc_strip     h_strip_parens    Remove enclosing pairs of parentheses.
+1.8    calc_topop     h_top_operator    Find an operator outside parentheses.
+1.9    calc_hasvar    h_has_variable    Find the variable outside function names.
+1.10   calc_isnum     h_is_numeric      Check numeric characters and parenthesis balance.
+1.11   calc_nval      h_eval_number     Evaluate numbers after "h_is_numeric" checks the text.
+1.12   calc_parnum    h_wrap_coeff      Wrap signed or fractional coefficients.
+1.13   calc_powterm   h_format_power    Put parentheses around the exponent.
+1.14   calc_mterm     h_format_term     Format a term of the form "c*x^n".
+1.15   calc_mono      h_monomial        Read the coefficient and exponent of "c*x^n".
+1.16   calc_ratio     h_term_ratio      Divide coefficients of matching monomials.
+1.17   calc_scale     h_scale_expr      Scale an expression by a number.
+1.18   calc_farg      h_function_arg    Extract the argument of a complete function call.
+1.19   calc_d         h_derivative      Apply derivative rules recursively.
+1.20   calc_usub      h_try_usub        Try substitution by matching the inner derivative.
+1.21   calc_i         h_integral        Apply integration rules recursively.
+1.22   calc_uint      h_bounded_int     Read an integer from "0" through the limit.
+1.23   calc_poly      h_like_terms      Collect like terms in one variable.
+1.24   calc_simp      h_simplify        Simplify one expression recursively.
+1.26   calc_subx      h_subtract        Subtract an expanded sum term by term.
+1.27   calc_dist      h_distribute      Distribute a product over sums or differences.
+1.28   calc_expand    h_expand          Expand products and small integer powers.

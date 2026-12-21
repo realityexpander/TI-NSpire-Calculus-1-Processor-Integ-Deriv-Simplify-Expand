@@ -1,0 +1,1604 @@
+{
+	"auto_complete":
+	{
+		"selected_items":
+		[
+		]
+	},
+	"buffers":
+	[
+		{
+			"contents": "TI-Nspire CX II NON-CAS simplify and expand Notes page\nSupported examples\n1. simplify(\"2x+3x\",\"x\") -> \"5x\"\n2. simplify(\"x*x\",\"x\") -> \"x^(2)\"\n3. expand(\"(x+1)*(x+2)\",\"x\") -> \"x^(2)+3x+2\"\n4. expand(\"(2x-3)^3\",\"x\") -> \"8x^(3)-36x^(2)+54x-27\"\nIntentional limitations: these are not fully simplified by this bounded library\n5. simplify(\"sin(x)^2+cos(x)^2\",\"x\") -> \"(sin(x))^(2)+(cos(x))^(2)\"\n   LIMIT: No trigonometric identities; a full CAS can reduce this to \"1\".\n6. simplify(\"(x^2-1)/(x-1)\",\"x\") -> \"(x^(2)-1)/(x-1)\"\n   LIMIT: No factoring and symbolic cancellation.\n7. simplify(\"1/x+1/(x+1)\",\"x\") -> \"(1)/(x)+(1)/(x+1)\"\n   LIMIT: No symbolic common-denominator engine.\n8. simplify(\"sqrt(x^2)\",\"x\") -> \"sqrt(x^(2))\"\n   LIMIT: No domain-aware radical rewrite to \"abs(x)\".\n9. simplify(\"(x^2)^3\",\"x\") -> \"(x^(2))^(3)\"\n   LIMIT: Nested symbolic powers are not combined into \"x^(6)\".\n10. expand(\"(x+1)^7\",\"x\") -> \"(x+1)^(7)\"\n   LIMIT: Polynomial power expansion is intentionally capped at exponent \"6\".\n",
+			"file": "92_SIMPLIFY_EXPAND_NOTES.txt",
+			"file_size": 996,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 996,
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPub deriv(s,v)=Func\n©1.1 Public symbolic derivative entry point.\n©1.2 Input uses CAS-style text such as \"2x^2\" or \"sin(x^2)\".\n©1.3 Only rule-local arithmetic is reduced; no general simplifier is used.\n Local t\n©1.4 Normalize implicit multiplication and remove spaces.\n t:=calc_norm(s,v)\n©1.5 Apply the recursive Calculus I derivative rules.\n Return calc_d(t,v)\nEndFunc\nDefine LibPub integ(s,v)=Func\n©2.1 Public symbolic indefinite-integral entry point.\n©2.2 Input uses CAS-style text such as \"(1/2)x\" or \"1/(2x)\".\n©2.3 The integration constant \"+ C\" is added exactly once here.\n Local t,r\n©2.4 Normalize implicit multiplication and remove spaces.\n t:=calc_norm(s,v)\n©2.5 Apply the recursive Calculus I antiderivative rules.\n r:=calc_i(t,v)\n©2.6 Do not append \"+ C\" to an unsupported result.\n If left(r,11)=\"UNSUPPORTED\" Then\n  Return r\n EndIf\n Return r&\" + C\"\nEndFunc\nDefine LibPriv calc_clean(s)=Func\n©3.1 Remove ordinary spaces from an input expression.\n Local i,c,r\n r:=\"\"\n For i,1,dim(s)\n  c:=mid(s,i,1)\n  If c≠\" \" Then\n   r:=r&c\n  EndIf\n EndFor\n Return r\nEndFunc\nDefine LibPriv calc_alpha(c)=Func\n©4.1 Return 1 when the character is a lower-case letter.\n If dim(c)≠1 Then\n  Return 0\n EndIf\n If inString(\"abcdefghijklmnopqrstuvwxyz\",c)>0 Then\n  Return 1\n EndIf\n Return 0\nEndFunc\nDefine LibPriv calc_funat(s,p)=Func\n©5.1 Detect a supported function call beginning at character position p.\n©5.2 Longer names are tested first so \"asin(\" is not confused with \"sin(\".\n Local z\n z:=mid(s,p)\n If left(z,5)=\"sqrt(\" Then\n  Return \"sqrt\"\n EndIf\n If left(z,5)=\"asin(\" Then\n  Return \"asin\"\n EndIf\n If left(z,5)=\"acos(\" Then\n  Return \"acos\"\n EndIf\n If left(z,5)=\"atan(\" Then\n  Return \"atan\"\n EndIf\n If left(z,5)=\"sinh(\" Then\n  Return \"sinh\"\n EndIf\n If left(z,5)=\"cosh(\" Then\n  Return \"cosh\"\n EndIf\n If left(z,5)=\"tanh(\" Then\n  Return \"tanh\"\n EndIf\n If left(z,4)=\"exp(\" Then\n  Return \"exp\"\n EndIf\n If left(z,4)=\"sin(\" Then\n  Return \"sin\"\n EndIf\n If left(z,4)=\"cos(\" Then\n  Return \"cos\"\n EndIf\n If left(z,4)=\"tan(\" Then\n  Return \"tan\"\n EndIf\n If left(z,4)=\"sec(\" Then\n  Return \"sec\"\n EndIf\n If left(z,4)=\"csc(\" Then\n  Return \"csc\"\n EndIf\n If left(z,4)=\"cot(\" Then\n  Return \"cot\"\n EndIf\n If left(z,4)=\"log(\" Then\n  Return \"log\"\n EndIf\n If left(z,4)=\"abs(\" Then\n  Return \"abs\"\n EndIf\n If left(z,3)=\"ln(\" Then\n  Return \"ln\"\n EndIf\n Return \"\"\nEndFunc\nDefine LibPriv calc_norm(s,v)=Func\n©6.1 Remove spaces before inserting explicit multiplication markers.\n©6.2 Examples: \"2x^2\" becomes \"2*x^2\" and \"(1/2)x\" becomes \"(1/2)*x\".\n Local t,r,i,c,p,p2,f\n t:=calc_clean(s)\n r:=\"\"\n For i,1,dim(t)\n  c:=mid(t,i,1)\n  p:=\"\"\n  p2:=\"\"\n  If i>1 Then\n   p:=mid(t,i-1,1)\n  EndIf\n  If i>2 Then\n   p2:=mid(t,i-2,1)\n  EndIf\n  f:=calc_funat(t,i)\n©6.3 Insert \"*\" before an implicit function product such as \"2sin(x)\".\n  If i>1 and f≠\"\" Then\n   If inString(\"0123456789\",p)>0 or p=\")\" Then\n    r:=r&\"*\"\n   ElseIf p=v and calc_alpha(p2)=0 Then\n    r:=r&\"*\"\n   EndIf\n  EndIf\n©6.4 Insert \"*\" before the variable in forms such as \"2x\" or \")x\".\n  If c=v and i>1 Then\n   If inString(\"0123456789\",p)>0 or p=\")\" Then\n    r:=r&\"*\"\n   EndIf\n  EndIf\n©6.5 Insert \"*\" before \"(\" in forms such as \"2(x+1)\", \"x(x+1)\", or \")(\".\n  If c=\"(\" and i>1 Then\n   If inString(\"0123456789\",p)>0 or p=\")\" Then\n    r:=r&\"*\"\n   ElseIf p=v and calc_alpha(p2)=0 Then\n    r:=r&\"*\"\n   EndIf\n  EndIf\n  r:=r&c\n EndFor\n Return r\nEndFunc\nDefine LibPriv calc_strip(s)=Func\n©7.1 Remove one or more redundant outer parenthesis pairs.\n Local i,d,ok,c\n If dim(s)<2 Then\n  Return s\n EndIf\n If left(s,1)≠\"(\" or right(s,1)≠\")\" Then\n  Return s\n EndIf\n d:=0\n ok:=1\n For i,1,dim(s)\n  c:=mid(s,i,1)\n  If c=\"(\" Then\n   d:=d+1\n  EndIf\n  If c=\")\" Then\n   d:=d-1\n  EndIf\n  If d=0 and i<dim(s) Then\n   ok:=0\n   Exit\n  EndIf\n EndFor\n If ok=1 Then\n  Return calc_strip(mid(s,2,dim(s)-2))\n EndIf\n Return s\nEndFunc\nDefine LibPriv calc_topop(s,k)=Func\n©8.1 Find a top-level operator while ignoring operators inside parentheses.\n©8.2 Mode 1 searches \"+\" and \"-\"; mode 2 searches \"*\" and \"/\"; mode 3 searches \"^\".\n Local i,d,c,p,last\n d:=0\n last:=0\n For i,1,dim(s)\n  c:=mid(s,i,1)\n  If c=\"(\" Then\n   d:=d+1\n  EndIf\n  If c=\")\" Then\n   d:=d-1\n  EndIf\n  If d=0 Then\n   If k=1 and (c=\"+\" or c=\"-\") Then\n    p:=\"\"\n    If i>1 Then\n     p:=mid(s,i-1,1)\n    EndIf\n©8.3 Ignore unary signs such as the \"-\" in \"-x\" or \"x^(-2)\".\n    If i>1 and inString(\"(+-*/^\",p)=0 Then\n     last:=i\n    EndIf\n   EndIf\n   If k=2 and (c=\"*\" or c=\"/\") Then\n    last:=i\n   EndIf\n©8.4 Powers associate to the right, so return the first top-level \"^\".\n   If k=3 and c=\"^\" Then\n    Return i\n   EndIf\n  EndIf\n EndFor\n Return last\nEndFunc\nDefine LibPriv calc_hasvar(s,v)=Func\n©9.1 Detect the requested one-letter variable without matching letters inside function names.\n©9.2 For example variable \"x\" does not match the \"x\" inside \"exp(\".\n Local i,c,p,n\n If dim(v)≠1 Then\n  Return 0\n EndIf\n For i,1,dim(s)\n  c:=mid(s,i,1)\n  If c=v Then\n   p:=\"\"\n   n:=\"\"\n   If i>1 Then\n    p:=mid(s,i-1,1)\n   EndIf\n   If i<dim(s) Then\n    n:=mid(s,i+1,1)\n   EndIf\n   If calc_alpha(p)=0 and calc_alpha(n)=0 Then\n    Return 1\n   EndIf\n  EndIf\n EndFor\n Return 0\nEndFunc\nDefine LibPriv calc_isnum(s)=Func\n©10.1 Return 1 for a rational numeric expression made only from numeric arithmetic characters.\n©10.2 Examples include \"2\", \"-3\", \"1/2\", and \"(3/4)\".\n Local t,i,c,d\n t:=calc_strip(s)\n If dim(t)=0 Then\n  Return 0\n EndIf\n d:=0\n For i,1,dim(t)\n  c:=mid(t,i,1)\n  If inString(\"0123456789.+-*/^()\",c)=0 Then\n   Return 0\n  EndIf\n  If c=\"(\" Then\n   d:=d+1\n  EndIf\n  If c=\")\" Then\n   d:=d-1\n  EndIf\n  If d<0 Then\n   Return 0\n  EndIf\n EndFor\n If d≠0 Then\n  Return 0\n EndIf\n Return 1\nEndFunc\nDefine LibPriv calc_nval(s)=Func\n©11.1 Evaluate arithmetic only after calc_isnum has identified a numeric expression.\n©11.2 This performs coefficient arithmetic; it does not evaluate symbolic algebra.\n If calc_isnum(s)=0 Then\n  Return \"\"\n EndIf\n Return string(expr(s))\nEndFunc\nDefine LibPriv calc_parnum(s)=Func\n©12.1 Parenthesize coefficients that contain a fraction or signed arithmetic.\n Local t\n t:=calc_strip(s)\n If inString(t,\"/\")>0 Then\n  Return \"(\"&t&\")\"\n EndIf\n If left(t,1)=\"-\" and dim(t)>1 Then\n  Return \"(\"&t&\")\"\n EndIf\n If calc_topop(t,1)>0 or calc_topop(t,2)>0 Then\n  Return \"(\"&t&\")\"\n EndIf\n Return t\nEndFunc\nDefine LibPriv calc_powterm(b,n)=Func\n©13.1 Format a symbolic power with an explicitly parenthesized exponent.\n Local q\n q:=calc_nval(n)\n If q=\"\" Then\n  q:=calc_strip(n)\n EndIf\n If q=\"0\" Then\n  Return \"1\"\n EndIf\n If q=\"1\" Then\n  Return calc_strip(b)\n EndIf\n If dim(calc_strip(b))=1 and calc_alpha(calc_strip(b))=1 Then\n  Return calc_strip(b)&\"^(\"&q&\")\"\n EndIf\n Return \"(\"&calc_strip(b)&\")^(\"&q&\")\"\nEndFunc\nDefine LibPriv calc_mterm(c,v,n)=Func\n©14.1 Format a coefficient times a variable power without general simplification.\n©14.2 Fractional coefficients are parenthesized, and powers use the form \"^(n)\".\n Local a,p\n a:=calc_nval(c)\n If a=\"\" Then\n  a:=calc_strip(c)\n EndIf\n p:=calc_nval(n)\n If p=\"\" Then\n  p:=calc_strip(n)\n EndIf\n If a=\"0\" Then\n  Return \"0\"\n EndIf\n If p=\"0\" Then\n  Return a\n EndIf\n If p=\"1\" Then\n  If a=\"1\" Then\n   Return v\n  EndIf\n  If a=\"-1\" Then\n   Return \"-\"&v\n  EndIf\n  Return calc_parnum(a)&v\n EndIf\n If a=\"1\" Then\n  Return v&\"^(\"&p&\")\"\n EndIf\n If a=\"-1\" Then\n  Return \"-\"&v&\"^(\"&p&\")\"\n EndIf\n Return calc_parnum(a)&v&\"^(\"&p&\")\"\nEndFunc\nDefine LibPriv calc_mono(s,v)=Func\n©15.1 Recognize one monomial \"c*x^n\" and return {coefficient,exponent,\"1\"}.\n©15.2 Return {\"\",\"\",\"0\"} when the expression is not a supported monomial.\n Local t,p,a,b,m,c,n\n t:=calc_strip(s)\n If t=v Then\n  Return {\"1\",\"1\",\"1\"}\n EndIf\n©15.3 Handle a leading unary \"-\".\n If left(t,1)=\"-\" and dim(t)>1 Then\n  m:=calc_mono(mid(t,2),v)\n  If m[3]=\"1\" Then\n   c:=calc_nval(\"-1*(\"&m[1]&\")\")\n   Return {c,m[2],\"1\"}\n  EndIf\n EndIf\n©15.4 Handle a simple numeric power of the variable.\n p:=calc_topop(t,3)\n If p>0 Then\n  a:=calc_strip(left(t,p-1))\n  b:=calc_strip(mid(t,p+1))\n  If a=v and calc_isnum(b)=1 Then\n   Return {\"1\",calc_nval(b),\"1\"}\n  EndIf\n EndIf\n©15.5 Handle multiplication by a numeric coefficient.\n p:=calc_topop(t,2)\n If p>0 and mid(t,p,1)=\"*\" Then\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  If calc_isnum(a)=1 Then\n   m:=calc_mono(b,v)\n   If m[3]=\"1\" Then\n    c:=calc_nval(\"(\"&a&\")*(\"&m[1]&\")\")\n    Return {c,m[2],\"1\"}\n   EndIf\n  EndIf\n  If calc_isnum(b)=1 Then\n   m:=calc_mono(a,v)\n   If m[3]=\"1\" Then\n    c:=calc_nval(\"(\"&b&\")*(\"&m[1]&\")\")\n    Return {c,m[2],\"1\"}\n   EndIf\n  EndIf\n EndIf\n©15.6 Handle division of a monomial by a numeric constant.\n If p>0 and mid(t,p,1)=\"/\" Then\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  If calc_isnum(b)=1 Then\n   m:=calc_mono(a,v)\n   If m[3]=\"1\" Then\n    c:=calc_nval(\"(\"&m[1]&\")/(\"&b&\")\")\n    Return {c,m[2],\"1\"}\n   EndIf\n  EndIf\n EndIf\n Return {\"\",\"\",\"0\"}\nEndFunc\nDefine LibPriv calc_ratio(a,b,v)=Func\n©16.1 Find a numeric ratio \"a/b\" when both expressions are matching monomials.\n©16.2 This supports substitution patterns such as \"x*cos(x^2)\".\n Local x,y\n If calc_norm(a,v)=calc_norm(b,v) Then\n  Return \"1\"\n EndIf\n x:=calc_mono(calc_norm(a,v),v)\n y:=calc_mono(calc_norm(b,v),v)\n If x[3]=\"1\" and y[3]=\"1\" and x[2]=y[2] Then\n  Return calc_nval(\"(\"&x[1]&\")/(\"&y[1]&\")\")\n EndIf\n Return \"\"\nEndFunc\nDefine LibPriv calc_scale(c,e)=Func\n©17.1 Multiply a symbolic result by one numeric coefficient without general simplification.\n Local a,p\n a:=calc_nval(c)\n If a=\"\" Then\n  a:=calc_strip(c)\n EndIf\n If a=\"0\" Then\n  Return \"0\"\n EndIf\n If a=\"1\" Then\n  Return e\n EndIf\n If a=\"-1\" Then\n  Return \"-(\"&e&\")\"\n EndIf\n©17.2 Keep a direct function result readable, for example \"(1/2)*ln(abs(x))\".\n p:=inString(e,\"(\")\n If p>1 and right(e,1)=\")\" and calc_topop(e,1)=0 and calc_topop(e,2)=0 Then\n  Return calc_parnum(a)&\"*\"&e\n EndIf\n If calc_topop(e,3)>0 Then\n  Return calc_parnum(a)&\"*\"&e\n EndIf\n Return calc_parnum(a)&\"*(\"&e&\")\"\nEndFunc\nDefine LibPriv calc_farg(s,f)=Func\n©18.1 Return the argument of a complete supported function call, or \"\" when it is not a full call.\n Local t,n\n t:=calc_strip(s)\n n:=dim(f)\n If left(t,n+1)≠f&\"(\" Then\n  Return \"\"\n EndIf\n If right(t,1)≠\")\" Then\n  Return \"\"\n EndIf\n Return mid(t,n+2,dim(t)-n-2)\nEndFunc\nDefine LibPriv calc_d(s,v)=Func\n©19.1 Recursive derivative engine for Larson Calculus I rule patterns.\n Local t,p,op,a,b,da,db,m,n,n1,u,du\n t:=calc_strip(s)\n©19.2 Constants differentiate to \"0\".\n If calc_hasvar(t,v)=0 Then\n  Return \"0\"\n EndIf\n©19.3 Apply top-level sum and difference rules.\n p:=calc_topop(t,1)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=calc_strip(left(t,p-1))\n  b:=calc_strip(mid(t,p+1))\n  da:=calc_d(a,v)\n  db:=calc_d(b,v)\n  If op=\"+\" Then\n   If da=\"0\" Then\n    Return db\n   EndIf\n   If db=\"0\" Then\n    Return da\n   EndIf\n   Return da&\"+\"&db\n  Else\n   If db=\"0\" Then\n    Return da\n   EndIf\n   If da=\"0\" Then\n    Return \"-(\"&db&\")\"\n   EndIf\n   Return da&\"-(\"&db&\")\"\n  EndIf\n EndIf\n©19.4 Use a direct monomial rule for \"c*x^n\".\n m:=calc_mono(t,v)\n If m[3]=\"1\" Then\n  n:=m[2]\n  If n=\"0\" Then\n   Return \"0\"\n  EndIf\n  n1:=calc_nval(\"(\"&n&\")-1\")\n  Return calc_mterm(calc_nval(\"(\"&m[1]&\")*(\"&n&\")\"),v,n1)\n EndIf\n©19.5 Apply product and quotient rules.\n p:=calc_topop(t,2)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=calc_strip(left(t,p-1))\n  b:=calc_strip(mid(t,p+1))\n  da:=calc_d(a,v)\n  db:=calc_d(b,v)\n  If op=\"*\" Then\n   If da=\"0\" Then\n    Return calc_scale(a,db)\n   EndIf\n   If db=\"0\" Then\n    Return calc_scale(b,da)\n   EndIf\n   Return \"(\"&da&\")*(\"&b&\")+(\"&a&\")*(\"&db&\")\"\n  Else\n   If db=\"0\" Then\n    Return \"(\"&da&\")/(\"&b&\")\"\n   EndIf\n   Return \"((\"&da&\")*(\"&b&\")-(\"&a&\")*(\"&db&\"))/(\"&b&\")^(2)\"\n  EndIf\n EndIf\n©19.6 Apply power rules, including constant-base exponentials.\n p:=calc_topop(t,3)\n If p>0 Then\n  a:=calc_strip(left(t,p-1))\n  b:=calc_strip(mid(t,p+1))\n  da:=calc_d(a,v)\n  db:=calc_d(b,v)\n  If calc_isnum(b)=1 Then\n   n:=calc_nval(b)\n   n1:=calc_nval(\"(\"&n&\")-1\")\n   If da=\"1\" Then\n    Return calc_parnum(n)&\"*\"&calc_powterm(a,n1)\n   EndIf\n   Return calc_parnum(n)&\"*\"&calc_powterm(a,n1)&\"*(\"&da&\")\"\n  EndIf\n  If calc_hasvar(a,v)=0 Then\n   If a=\"e\" Then\n    If db=\"1\" Then\n     Return t\n    EndIf\n    Return \"(\"&t&\")*(\"&db&\")\"\n   EndIf\n   If db=\"1\" Then\n    Return \"(\"&t&\")*ln(\"&a&\")\"\n   EndIf\n   Return \"(\"&t&\")*ln(\"&a&\")*(\"&db&\")\"\n  EndIf\n  Return \"(\"&t&\")*((\"&db&\")*ln(abs(\"&a&\"))+(\"&b&\")*(\"&da&\")/(\"&a&\"))\"\n EndIf\n©19.7 Apply elementary-function and chain rules.\n u:=calc_farg(t,\"sin\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"cos(\"&u&\")\"\n  Else\n   Return \"cos(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"cos\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"-sin(\"&u&\")\"\n  Else\n   Return \"-sin(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"tan\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"sec(\"&u&\")^(2)\"\n  Else\n   Return \"sec(\"&u&\")^(2)*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"sec\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"sec(\"&u&\")*tan(\"&u&\")\"\n  Else\n   Return \"sec(\"&u&\")*tan(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"csc\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"-csc(\"&u&\")*cot(\"&u&\")\"\n  Else\n   Return \"-csc(\"&u&\")*cot(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"cot\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"-csc(\"&u&\")^(2)\"\n  Else\n   Return \"-csc(\"&u&\")^(2)*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"exp\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"exp(\"&u&\")\"\n  Else\n   Return \"exp(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"ln\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"1/(\"&u&\")\"\n  Else\n   Return \"(\"&du&\")/(\"&u&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"log\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"1/(\"&u&\"*ln(10))\"\n  Else\n   Return \"(\"&du&\")/(\"&u&\"*ln(10))\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"sqrt\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"1/(2*sqrt(\"&u&\"))\"\n  Else\n   Return \"(\"&du&\")/(2*sqrt(\"&u&\"))\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"asin\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"1/sqrt(1-(\"&u&\")^(2))\"\n  Else\n   Return \"(\"&du&\")/sqrt(1-(\"&u&\")^(2))\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"acos\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"-1/sqrt(1-(\"&u&\")^(2))\"\n  Else\n   Return \"-(\"&du&\")/sqrt(1-(\"&u&\")^(2))\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"atan\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"1/(1+(\"&u&\")^(2))\"\n  Else\n   Return \"(\"&du&\")/(1+(\"&u&\")^(2))\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"sinh\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"cosh(\"&u&\")\"\n  Else\n   Return \"cosh(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"cosh\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"sinh(\"&u&\")\"\n  Else\n   Return \"sinh(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"tanh\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"sech(\"&u&\")^(2)\"\n  Else\n   Return \"sech(\"&u&\")^(2)*(\"&du&\")\"\n  EndIf\n EndIf\n©19.8 Return an explicit marker rather than guessing at an unknown form.\n Return \"UNSUPPORTED(\"&t&\")\"\nEndFunc\nDefine LibPriv calc_usub(f,g,v)=Func\n©20.1 Try a single-factor \"u\" substitution using an inner derivative match.\n Local t,u,du,r,n,n1,q,prim,p,a,b\n t:=calc_strip(g)\n prim:=\"\"\n u:=\"\"\n©20.2 Recognize elementary outer functions.\n u:=calc_farg(t,\"sin\")\n If u≠\"\" Then\n  prim:=\"-cos(\"&u&\")\"\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"cos\")\n  If u≠\"\" Then\n   prim:=\"sin(\"&u&\")\"\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"exp\")\n  If u≠\"\" Then\n   prim:=\"exp(\"&u&\")\"\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"sqrt\")\n  If u≠\"\" Then\n   prim:=calc_scale(\"2/3\",calc_powterm(u,\"3/2\"))\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"sec\")\n  If u≠\"\" Then\n   prim:=\"ln(abs(sec(\"&u&\")+tan(\"&u&\")))\"\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"csc\")\n  If u≠\"\" Then\n   prim:=\"-ln(abs(csc(\"&u&\")+cot(\"&u&\")))\"\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"tan\")\n  If u≠\"\" Then\n   prim:=\"-ln(abs(cos(\"&u&\")))\"\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"cot\")\n  If u≠\"\" Then\n   prim:=\"ln(abs(sin(\"&u&\")))\"\n  EndIf\n EndIf\n©20.3 Recognize an outer numeric power such as \"(x^2+1)^3\".\n If u=\"\" Then\n  p:=calc_topop(t,3)\n  If p>0 Then\n   a:=calc_strip(left(t,p-1))\n   b:=calc_strip(mid(t,p+1))\n   If calc_isnum(b)=1 Then\n    n:=calc_nval(b)\n    u:=a\n    If n=\"-1\" Then\n     prim:=\"ln(abs(\"&u&\"))\"\n    Else\n     n1:=calc_nval(\"(\"&n&\")+1\")\n     prim:=calc_scale(calc_nval(\"1/(\"&n1&\")\"),calc_powterm(u,n1))\n    EndIf\n   EndIf\n  EndIf\n EndIf\n©20.4 Compare f with the derivative of the inner expression.\n If u=\"\" or prim=\"\" Then\n  Return \"\"\n EndIf\n du:=calc_d(u,v)\n If left(du,11)=\"UNSUPPORTED\" Then\n  Return \"\"\n EndIf\n q:=calc_ratio(f,du,v)\n If q=\"\" Then\n  Return \"\"\n EndIf\n Return calc_scale(q,prim)\nEndFunc\nDefine LibPriv calc_i(s,v)=Func\n©21.1 Recursive antiderivative engine for bounded Larson Calculus I patterns.\n Local t,p,op,a,b,ia,ib,m,n,n1,c,u,du,q,r,den,dm,x,y\n t:=calc_strip(s)\n©21.2 A constant integrates to the constant times the requested variable.\n If calc_hasvar(t,v)=0 Then\n  If calc_isnum(t)=1 Then\n   Return calc_mterm(calc_nval(t),v,\"1\")\n  EndIf\n  Return \"(\"&t&\")*\"&v\n EndIf\n©21.3 Apply linearity to top-level sums and differences.\n p:=calc_topop(t,1)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  ia:=calc_i(a,v)\n  ib:=calc_i(b,v)\n  If left(ia,11)=\"UNSUPPORTED\" or left(ib,11)=\"UNSUPPORTED\" Then\n   Return \"UNSUPPORTED(\"&t&\")\"\n  EndIf\n  If op=\"+\" Then\n   Return ia&\"+\"&ib\n  Else\n   Return ia&\"-(\"&ib&\")\"\n  EndIf\n EndIf\n©21.4 Apply the power rule directly to monomials \"c*x^n\".\n m:=calc_mono(t,v)\n If m[3]=\"1\" Then\n  n:=m[2]\n  If n=\"-1\" Then\n   Return calc_scale(m[1],\"ln(abs(\"&v&\"))\")\n  EndIf\n  n1:=calc_nval(\"(\"&n&\")+1\")\n  c:=calc_nval(\"(\"&m[1]&\")/(\"&n1&\")\")\n  Return calc_mterm(c,v,n1)\n EndIf\n©21.5 Recognize a constant numerator over \"a*x\" and return a logarithm of \"x\".\n p:=calc_topop(t,2)\n If p>0 and mid(t,p,1)=\"/\" Then\n  a:=calc_strip(left(t,p-1))\n  den:=calc_strip(mid(t,p+1))\n  If calc_isnum(a)=1 Then\n   dm:=calc_mono(den,v)\n   If dm[3]=\"1\" and dm[2]=\"1\" Then\n    c:=calc_nval(\"(\"&a&\")/(\"&dm[1]&\")\")\n    Return calc_scale(c,\"ln(abs(\"&v&\"))\")\n   EndIf\n©21.6 Recognize a constant numerator over a general linear denominator.\n   du:=calc_d(den,v)\n   If calc_hasvar(du,v)=0 and calc_isnum(du)=1 and du≠\"0\" Then\n    c:=calc_nval(\"(\"&a&\")/(\"&du&\")\")\n    Return calc_scale(c,\"ln(abs(\"&den&\"))\")\n   EndIf\n©21.7 Recognize the inverse-tangent pattern \"1/(1+u^2)\" when \"u'\" is constant.\n   p:=calc_topop(den,1)\n   If p>0 and mid(den,p,1)=\"+\" Then\n    x:=calc_strip(left(den,p-1))\n    y:=calc_strip(mid(den,p+1))\n    If x=\"1\" Then\n     u:=y\n    ElseIf y=\"1\" Then\n     u:=x\n    Else\n     u:=\"\"\n    EndIf\n    If u≠\"\" Then\n     p:=calc_topop(u,3)\n     If p>0 and calc_nval(mid(u,p+1))=\"2\" Then\n      u:=calc_strip(left(u,p-1))\n      du:=calc_d(u,v)\n      If calc_isnum(du)=1 and du≠\"0\" Then\n       c:=calc_nval(\"(\"&a&\")/(\"&du&\")\")\n       Return calc_scale(c,\"atan(\"&u&\")\")\n      EndIf\n     EndIf\n    EndIf\n   EndIf\n©21.8 Recognize the inverse-sine pattern \"1/sqrt(1-u^2)\" when \"u'\" is constant.\n   u:=calc_farg(den,\"sqrt\")\n   If u≠\"\" Then\n    p:=calc_topop(u,1)\n    If p>0 and mid(u,p,1)=\"-\" and calc_strip(left(u,p-1))=\"1\" Then\n     x:=calc_strip(mid(u,p+1))\n     p:=calc_topop(x,3)\n     If p>0 and calc_nval(mid(x,p+1))=\"2\" Then\n      x:=calc_strip(left(x,p-1))\n      du:=calc_d(x,v)\n      If calc_isnum(du)=1 and du≠\"0\" Then\n       c:=calc_nval(\"(\"&a&\")/(\"&du&\")\")\n       Return calc_scale(c,\"asin(\"&x&\")\")\n      EndIf\n     EndIf\n    EndIf\n   EndIf\n  EndIf\n EndIf\n©21.9 Apply constant-multiple rules or try a single-factor \"u\" substitution.\n p:=calc_topop(t,2)\n If p>0 and mid(t,p,1)=\"*\" Then\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  If calc_hasvar(a,v)=0 and calc_isnum(a)=1 Then\n   r:=calc_i(b,v)\n   If left(r,11)≠\"UNSUPPORTED\" Then\n    Return calc_scale(a,r)\n   EndIf\n  EndIf\n  If calc_hasvar(b,v)=0 and calc_isnum(b)=1 Then\n   r:=calc_i(a,v)\n   If left(r,11)≠\"UNSUPPORTED\" Then\n    Return calc_scale(b,r)\n   EndIf\n  EndIf\n©21.10 Recognize the basic products \"sec(u)*tan(u)\" and \"csc(u)*cot(u)\".\n  u:=calc_farg(a,\"sec\")\n  If u≠\"\" and b=\"tan(\"&u&\")\" Then\n   du:=calc_d(u,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"sec(\"&u&\")\")\n   EndIf\n  EndIf\n  u:=calc_farg(b,\"sec\")\n  If u≠\"\" and a=\"tan(\"&u&\")\" Then\n   du:=calc_d(u,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"sec(\"&u&\")\")\n   EndIf\n  EndIf\n  u:=calc_farg(a,\"csc\")\n  If u≠\"\" and b=\"cot(\"&u&\")\" Then\n   du:=calc_d(u,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),\"csc(\"&u&\")\")\n   EndIf\n  EndIf\n  u:=calc_farg(b,\"csc\")\n  If u≠\"\" and a=\"cot(\"&u&\")\" Then\n   du:=calc_d(u,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),\"csc(\"&u&\")\")\n   EndIf\n  EndIf\n  r:=calc_usub(a,b,v)\n  If r≠\"\" Then\n   Return r\n  EndIf\n  r:=calc_usub(b,a,v)\n  If r≠\"\" Then\n   Return r\n  EndIf\n EndIf\n©21.11 Integrate elementary functions whose inner derivative is a numeric constant.\n u:=calc_farg(t,\"sin\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),\"cos(\"&u&\")\")\n  EndIf\n EndIf\n u:=calc_farg(t,\"cos\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"sin(\"&u&\")\")\n  EndIf\n EndIf\n u:=calc_farg(t,\"exp\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"exp(\"&u&\")\")\n  EndIf\n EndIf\n u:=calc_farg(t,\"tan\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),\"ln(abs(cos(\"&u&\")))\")\n  EndIf\n EndIf\n u:=calc_farg(t,\"cot\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"ln(abs(sin(\"&u&\")))\")\n  EndIf\n EndIf\n u:=calc_farg(t,\"sec\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   r:=\"ln(abs(sec(\"&u&\")+tan(\"&u&\")))\"\n   Return calc_scale(calc_nval(\"1/(\"&du&\")\"),r)\n  EndIf\n EndIf\n u:=calc_farg(t,\"csc\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   r:=\"ln(abs(csc(\"&u&\")+cot(\"&u&\")))\"\n   Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),r)\n  EndIf\n EndIf\n u:=calc_farg(t,\"sqrt\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   c:=calc_nval(\"2/(3*(\"&du&\"))\")\n   Return calc_scale(c,calc_powterm(u,\"3/2\"))\n  EndIf\n EndIf\n©21.12 Integrate a numeric power whose inner derivative is a numeric constant.\n p:=calc_topop(t,3)\n If p>0 Then\n  a:=calc_strip(left(t,p-1))\n  b:=calc_strip(mid(t,p+1))\n  If calc_isnum(b)=1 Then\n   n:=calc_nval(b)\n   If n=\"2\" Then\n    u:=calc_farg(a,\"sec\")\n    If u≠\"\" Then\n     du:=calc_d(u,v)\n     If calc_isnum(du)=1 and du≠\"0\" Then\n      Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"tan(\"&u&\")\")\n     EndIf\n    EndIf\n    u:=calc_farg(a,\"csc\")\n    If u≠\"\" Then\n     du:=calc_d(u,v)\n     If calc_isnum(du)=1 and du≠\"0\" Then\n      Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),\"cot(\"&u&\")\")\n     EndIf\n    EndIf\n   EndIf\n   du:=calc_d(a,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    If n=\"-1\" Then\n     Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"ln(abs(\"&a&\"))\")\n    EndIf\n    n1:=calc_nval(\"(\"&n&\")+1\")\n    c:=calc_nval(\"1/((\"&du&\")*(\"&n1&\"))\")\n    Return calc_scale(c,calc_powterm(a,n1))\n   EndIf\n  EndIf\n©21.13 Integrate constant-base exponentials such as \"2^x\".\n  If calc_hasvar(a,v)=0 Then\n   du:=calc_d(b,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    If a=\"e\" Then\n     Return calc_scale(calc_nval(\"1/(\"&du&\")\"),t)\n    EndIf\n    Return \"(\"&t&\")/((\"&du&\")*ln(\"&a&\"))\"\n   EndIf\n  EndIf\n EndIf\n©21.14 Return an explicit marker for patterns outside the bounded rule set.\n Return \"UNSUPPORTED(\"&t&\")\"\nEndFunc\nDefine LibPriv calc_uint(s,m)=Func\n©22.1 Return a nonnegative integer value when the text contains digits only.\n©22.2 Return -1 when the exponent is not an integer or exceeds the expansion limit.\n Local t,i,c,n\n t:=calc_strip(s)\n If dim(t)=0 Then\n  Return -1\n EndIf\n For i,1,dim(t)\n  c:=mid(t,i,1)\n  If inString(\"0123456789\",c)=0 Then\n   Return -1\n  EndIf\n EndFor\n n:=expr(t)\n If n>m Then\n  Return -1\n EndIf\n Return n\nEndFunc\nDefine LibPriv calc_poly(s,v)=Func\n©23.1 Combine a top-level sum when every term is a numeric monomial in one variable.\n©23.2 Return \"\" when any term requires non-polynomial algebra or symbolic identities.\n Local t,i,d,c,p,start,sgn,term,m,e,a,j,k,found,ex,co,out,z\n t:=calc_strip(calc_norm(s,v))\n ex:={}\n co:={}\n d:=0\n start:=1\n sgn:=1\n©23.3 Scan top-level additive terms while ignoring signs inside parentheses.\n For i,1,dim(t)+1\n  c:=\"\"\n  If i≤dim(t) Then\n   c:=mid(t,i,1)\n  EndIf\n  p:=\"\"\n  If i>1 and i≤dim(t) Then\n   p:=mid(t,i-1,1)\n  EndIf\n  If i=dim(t)+1 or (d=0 and i>start and (c=\"+\" or c=\"-\") and inString(\"(+-*/^\",p)=0) Then\n   term:=calc_strip(mid(t,start,i-start))\n   If dim(term)=0 Then\n    Return \"\"\n   EndIf\n©23.4 Convert each term into a coefficient and exponent.\n   If calc_isnum(term)=1 Then\n    e:=\"0\"\n    a:=calc_nval(term)\n   Else\n    m:=calc_mono(calc_norm(term,v),v)\n    If m[3]≠\"1\" Then\n     Return \"\"\n    EndIf\n    a:=m[1]\n    e:=m[2]\n   EndIf\n   If sgn=-1 Then\n    a:=calc_nval(\"-1*(\"&a&\")\")\n   EndIf\n©23.5 Accumulate coefficients for matching exponents in first-seen order.\n   found:=0\n   For j,1,dim(ex)\n    If ex[j]=e Then\n     co[j]:=calc_nval(\"(\"&co[j]&\")+(\"&a&\")\")\n     found:=1\n     Exit\n    EndIf\n   EndFor\n   If found=0 Then\n    ex:=augment(ex,{e})\n    co:=augment(co,{a})\n   EndIf\n   If i≤dim(t) Then\n    If c=\"-\" Then\n     sgn:=-1\n    Else\n     sgn:=1\n    EndIf\n    start:=i+1\n   EndIf\n  EndIf\n  If i≤dim(t) Then\n   If c=\"(\" Then\n    d:=d+1\n   EndIf\n   If c=\")\" Then\n    d:=d-1\n   EndIf\n  EndIf\n EndFor\n©23.6 Rebuild the reduced polynomial without reordering its powers.\n out:=\"\"\n For k,1,dim(ex)\n  If co[k]≠\"0\" Then\n   If left(co[k],1)=\"-\" Then\n    z:=calc_mterm(mid(co[k],2),v,ex[k])\n    If out=\"\" Then\n     out:=\"-\"&z\n    Else\n     out:=out&\"-\"&z\n    EndIf\n   Else\n    z:=calc_mterm(co[k],v,ex[k])\n    If out=\"\" Then\n     out:=z\n    Else\n     out:=out&\"+\"&z\n    EndIf\n   EndIf\n  EndIf\n EndFor\n If out=\"\" Then\n  Return \"0\"\n EndIf\n Return out\nEndFunc\nDefine LibPriv calc_simp(s,v)=Func\n©24.1 Apply conservative algebra cleanup without general symbolic equivalence testing.\n Local t,p,op,a,b,sa,sb,ma,mb,c,n,u\n t:=calc_strip(calc_norm(s,v))\n If dim(t)=0 Then\n  Return t\n EndIf\n©24.2 Reduce expressions that contain numeric arithmetic only.\n If calc_isnum(t)=1 Then\n  Return calc_nval(t)\n EndIf\n©24.3 Simplify a leading unary minus without distributing it through a sum.\n If left(t,1)=\"-\" and dim(t)>1 Then\n  sa:=calc_simp(mid(t,2),v)\n  If sa=\"0\" Then\n   Return \"0\"\n  EndIf\n  If calc_isnum(sa)=1 Then\n   Return calc_nval(\"-(\"&sa&\")\")\n  EndIf\n  Return \"-(\"&sa&\")\"\n EndIf\n©24.4 Simplify top-level sums and differences.\n p:=calc_topop(t,1)\n If p>0 Then\n  u:=calc_poly(t,v)\n  If u≠\"\" Then\n   Return u\n  EndIf\n  op:=mid(t,p,1)\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  sa:=calc_simp(a,v)\n  sb:=calc_simp(b,v)\n  If calc_isnum(sa)=1 and calc_isnum(sb)=1 Then\n   Return calc_nval(\"(\"&sa&\")\"&op&\"(\"&sb&\")\")\n  EndIf\n  If op=\"+\" Then\n   If sa=\"0\" Then\n    Return sb\n   EndIf\n   If sb=\"0\" Then\n    Return sa\n   EndIf\n  Else\n   If sb=\"0\" Then\n    Return sa\n   EndIf\n   If sa=sb Then\n    Return \"0\"\n   EndIf\n  EndIf\n©24.5 Combine two directly adjacent monomials with the same exponent.\n  ma:=calc_mono(calc_norm(sa,v),v)\n  mb:=calc_mono(calc_norm(sb,v),v)\n  If ma[3]=\"1\" and mb[3]=\"1\" and ma[2]=mb[2] Then\n   If op=\"+\" Then\n    c:=calc_nval(\"(\"&ma[1]&\")+(\"&mb[1]&\")\")\n   Else\n    c:=calc_nval(\"(\"&ma[1]&\")-(\"&mb[1]&\")\")\n   EndIf\n   Return calc_mterm(c,v,ma[2])\n  EndIf\n©24.6 Combine two identical adjacent non-monomial terms only for addition.\n  If op=\"+\" and sa=sb Then\n   Return \"2*(\"&sa&\")\"\n  EndIf\n  If op=\"+\" Then\n   Return sa&\"+\"&sb\n  EndIf\n  Return sa&\"-(\"&sb&\")\"\n EndIf\n©24.7 Simplify top-level multiplication and division.\n p:=calc_topop(t,2)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  sa:=calc_simp(a,v)\n  sb:=calc_simp(b,v)\n  If op=\"*\" Then\n   If sa=\"0\" or sb=\"0\" Then\n    Return \"0\"\n   EndIf\n   If sa=\"1\" Then\n    Return sb\n   EndIf\n   If sb=\"1\" Then\n    Return sa\n   EndIf\n   If calc_isnum(sa)=1 and calc_isnum(sb)=1 Then\n    Return calc_nval(\"(\"&sa&\")*(\"&sb&\")\")\n   EndIf\n©24.8 Multiply monomials and numeric coefficients when the pattern is unambiguous.\n   ma:=calc_mono(calc_norm(sa,v),v)\n   mb:=calc_mono(calc_norm(sb,v),v)\n   If ma[3]=\"1\" and mb[3]=\"1\" Then\n    c:=calc_nval(\"(\"&ma[1]&\")*(\"&mb[1]&\")\")\n    n:=calc_nval(\"(\"&ma[2]&\")+(\"&mb[2]&\")\")\n    Return calc_mterm(c,v,n)\n   EndIf\n   If calc_isnum(sa)=1 and mb[3]=\"1\" Then\n    c:=calc_nval(\"(\"&sa&\")*(\"&mb[1]&\")\")\n    Return calc_mterm(c,v,mb[2])\n   EndIf\n   If calc_isnum(sb)=1 and ma[3]=\"1\" Then\n    c:=calc_nval(\"(\"&sb&\")*(\"&ma[1]&\")\")\n    Return calc_mterm(c,v,ma[2])\n   EndIf\n   Return \"(\"&sa&\")*(\"&sb&\")\"\n  Else\n   If sb=\"1\" Then\n    Return sa\n   EndIf\n   If calc_isnum(sa)=1 and calc_isnum(sb)=1 and sb≠\"0\" Then\n    Return calc_nval(\"(\"&sa&\")/(\"&sb&\")\")\n   EndIf\n©24.9 Divide a monomial by a known nonzero numeric constant.\n   ma:=calc_mono(calc_norm(sa,v),v)\n   If ma[3]=\"1\" and calc_isnum(sb)=1 and sb≠\"0\" Then\n    c:=calc_nval(\"(\"&ma[1]&\")/(\"&sb&\")\")\n    Return calc_mterm(c,v,ma[2])\n   EndIf\n   Return \"(\"&sa&\")/(\"&sb&\")\"\n  EndIf\n EndIf\n©24.10 Simplify powers only when the change is algebraically local and safe.\n p:=calc_topop(t,3)\n If p>0 Then\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  sa:=calc_simp(a,v)\n  sb:=calc_simp(b,v)\n  If sb=\"1\" Then\n   Return sa\n  EndIf\n  If sb=\"0\" and sa≠\"0\" Then\n   Return \"1\"\n  EndIf\n  If sa=\"1\" Then\n   Return \"1\"\n  EndIf\n  Return calc_powterm(sa,sb)\n EndIf\n©24.11 Simplify arguments of supported elementary functions without applying identities.\n u:=calc_farg(t,\"sqrt\")\n If u≠\"\" Then\n  Return \"sqrt(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"asin\")\n If u≠\"\" Then\n  Return \"asin(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"acos\")\n If u≠\"\" Then\n  Return \"acos(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"atan\")\n If u≠\"\" Then\n  Return \"atan(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"sinh\")\n If u≠\"\" Then\n  Return \"sinh(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"cosh\")\n If u≠\"\" Then\n  Return \"cosh(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"tanh\")\n If u≠\"\" Then\n  Return \"tanh(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"exp\")\n If u≠\"\" Then\n  Return \"exp(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"sin\")\n If u≠\"\" Then\n  Return \"sin(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"cos\")\n If u≠\"\" Then\n  Return \"cos(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"tan\")\n If u≠\"\" Then\n  Return \"tan(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"sec\")\n If u≠\"\" Then\n  Return \"sec(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"csc\")\n If u≠\"\" Then\n  Return \"csc(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"cot\")\n If u≠\"\" Then\n  Return \"cot(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"log\")\n If u≠\"\" Then\n  Return \"log(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"abs\")\n If u≠\"\" Then\n  Return \"abs(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"ln\")\n If u≠\"\" Then\n  Return \"ln(\"&calc_simp(u,v)&\")\"\n EndIf\n©24.12 Leave unknown structures unchanged rather than guessing.\n Return t\nEndFunc\nDefine LibPub simplify(s,v)=Func\n©25.1 Public bounded simplifier for common Calculus I expression cleanup.\n©25.2 Input uses CAS-style text such as \"2x+3x\" with a one-letter variable.\n©25.3 This is not a full CAS simplifier and intentionally avoids domain-changing identities.\n Local t\n©25.4 Normalize implicit multiplication and remove spaces.\n t:=calc_norm(s,v)\n©25.5 Apply conservative recursive simplification rules.\n Return calc_simp(t,v)\nEndFunc\nDefine LibPriv calc_subx(a,b,v)=Func\n©26.1 Subtract an expanded expression while flattening top-level additive parentheses.\n Local x,y,p,op,l,r,q\n x:=calc_simp(a,v)\n y:=calc_simp(b,v)\n©26.2 Apply \"A-(B+C)=A-B-C\" recursively.\n p:=calc_topop(y,1)\n If p>0 Then\n  op:=mid(y,p,1)\n  l:=left(y,p-1)\n  r:=mid(y,p+1)\n  q:=calc_subx(x,l,v)\n  If op=\"+\" Then\n   Return calc_subx(q,r,v)\n  EndIf\n©26.3 Apply \"A-(B-C)=A-B+C\" recursively.\n  Return calc_simp(q&\"+\"&r,v)\n EndIf\n©26.4 Convert subtraction of a leading negative into addition.\n If left(y,1)=\"-\" and dim(y)>1 Then\n  Return calc_simp(x&\"+\"&mid(y,2),v)\n EndIf\n Return calc_simp(x&\"-\"&y,v)\nEndFunc\nDefine LibPriv calc_dist(a,b,v)=Func\n©27.1 Distribute one product across top-level sums or differences.\n Local x,y,p,op,l,r,q1,q2\n x:=calc_simp(a,v)\n y:=calc_simp(b,v)\n©27.2 Distribute the left factor first when it is a sum or difference.\n p:=calc_topop(x,1)\n If p>0 Then\n  op:=mid(x,p,1)\n  l:=left(x,p-1)\n  r:=mid(x,p+1)\n  q1:=calc_dist(l,y,v)\n  q2:=calc_dist(r,y,v)\n  If op=\"+\" Then\n   Return calc_simp(q1&\"+\"&q2,v)\n  EndIf\n  Return calc_subx(q1,q2,v)\n EndIf\n©27.3 Distribute the right factor when it is a sum or difference.\n p:=calc_topop(y,1)\n If p>0 Then\n  op:=mid(y,p,1)\n  l:=left(y,p-1)\n  r:=mid(y,p+1)\n  q1:=calc_dist(x,l,v)\n  q2:=calc_dist(x,r,v)\n  If op=\"+\" Then\n   Return calc_simp(q1&\"+\"&q2,v)\n  EndIf\n  Return calc_subx(q1,q2,v)\n EndIf\n©27.4 Reduce each generated product only with the bounded simplifier.\n Return calc_simp(\"(\"&x&\")*(\"&y&\")\",v)\nEndFunc\nDefine LibPriv calc_expand(s,v)=Func\n©28.1 Recursively expand products and small positive integer powers.\n Local t,p,op,a,b,ea,eb,n,i,r,u\n t:=calc_strip(s)\n©28.2 Expand each side of a top-level sum or difference.\n p:=calc_topop(t,1)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  ea:=calc_expand(a,v)\n  eb:=calc_expand(b,v)\n  If op=\"+\" Then\n   Return calc_simp(ea&\"+\"&eb,v)\n  EndIf\n  Return calc_subx(ea,eb,v)\n EndIf\n©28.3 Distribute multiplication; retain division as a quotient.\n p:=calc_topop(t,2)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  ea:=calc_expand(a,v)\n  eb:=calc_expand(b,v)\n  If op=\"*\" Then\n   Return calc_dist(ea,eb,v)\n  EndIf\n  Return calc_simp(\"(\"&ea&\")/(\"&eb&\")\",v)\n EndIf\n©28.4 Expand powers from \"^0\" through \"^6\" by repeated distribution.\n p:=calc_topop(t,3)\n If p>0 Then\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  ea:=calc_expand(a,v)\n  n:=calc_uint(b,6)\n  If n=0 Then\n   Return \"1\"\n  EndIf\n  If n=1 Then\n   Return ea\n  EndIf\n  If n>1 Then\n   r:=ea\n   For i,2,n\n    r:=calc_dist(r,ea,v)\n   EndFor\n   Return calc_simp(r,v)\n  EndIf\n  Return calc_powterm(ea,b)\n EndIf\n©28.5 Do not expand through elementary-function boundaries.\n u:=calc_farg(t,\"sqrt\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"asin\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"acos\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"atan\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"sinh\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"cosh\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"tanh\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"exp\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"sin\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"cos\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"tan\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"sec\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"csc\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"cot\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"log\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"abs\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"ln\")\n If u≠\"\" Then\n  Return t\n EndIf\n©28.6 Apply only local cleanup to an atomic or unsupported structure.\n Return calc_simp(t,v)\nEndFunc\nDefine LibPub expand(s,v)=Func\n©29.1 Public bounded expansion function for polynomial-style Calculus I expressions.\n©29.2 Products distribute over sums and powers through \"^6\" are expanded.\n©29.3 Quotient algebra, identities, factoring, and function transformations are not attempted.\n Local t\n©29.4 Normalize implicit multiplication and remove spaces.\n t:=calc_norm(s,v)\n©29.5 Expand and then apply only the bounded simplifier.\n Return calc_simp(calc_expand(t,v),v)\nEndFunc\n",
+			"file": "00_ALL_FUNCTIONS.txt",
+			"file_size": 36123,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 35775,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPub deriv(s,v)=Func\n©1.1 Public symbolic derivative entry point.\n©1.2 Input uses CAS-style text such as \"2x^2\" or \"sin(x^2)\".\n©1.3 Only rule-local arithmetic is reduced; no general simplifier is used.\n Local t\n©1.4 Normalize implicit multiplication and remove spaces.\n t:=calc_norm(s,v)\n©1.5 Apply the recursive Calculus I derivative rules.\n Return calc_d(t,v)\nEndFunc\n",
+			"file": "01_deriv.txt",
+			"file_size": 384,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 379,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPub integ(s,v)=Func\n©2.1 Public symbolic indefinite-integral entry point.\n©2.2 Input uses CAS-style text such as \"(1/2)x\" or \"1/(2x)\".\n©2.3 The integration constant \"+ C\" is added exactly once here.\n Local t,r\n©2.4 Normalize implicit multiplication and remove spaces.\n t:=calc_norm(s,v)\n©2.5 Apply the recursive Calculus I antiderivative rules.\n r:=calc_i(t,v)\n©2.6 Do not append \"+ C\" to an unsupported result.\n If left(r,11)=\"UNSUPPORTED\" Then\n  Return r\n EndIf\n Return r&\" + C\"\nEndFunc\n",
+			"file": "02_integ.txt",
+			"file_size": 505,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 499,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_clean(s)=Func\n©3.1 Remove ordinary spaces from an input expression.\n Local i,c,r\n r:=\"\"\n For i,1,dim(s)\n  c:=mid(s,i,1)\n  If c≠\" \" Then\n   r:=r&c\n  EndIf\n EndFor\n Return r\nEndFunc\n",
+			"file": "03_calc_clean.txt",
+			"file_size": 203,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 200,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			},
+			"undo_stack":
+			[
+			]
+		},
+		{
+			"contents": "Define LibPriv calc_alpha(c)=Func\n©4.1 Return 1 when the character is a lower-case letter.\n If dim(c)≠1 Then\n  Return 0\n EndIf\n If inString(\"abcdefghijklmnopqrstuvwxyz\",c)>0 Then\n  Return 1\n EndIf\n Return 0\nEndFunc\n",
+			"file": "04_calc_alpha.txt",
+			"file_size": 218,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 215,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_funat(s,p)=Func\n©5.1 Detect a supported function call beginning at character position p.\n©5.2 Longer names are tested first so \"asin(\" is not confused with \"sin(\".\n Local z\n z:=mid(s,p)\n If left(z,5)=\"sqrt(\" Then\n  Return \"sqrt\"\n EndIf\n If left(z,5)=\"asin(\" Then\n  Return \"asin\"\n EndIf\n If left(z,5)=\"acos(\" Then\n  Return \"acos\"\n EndIf\n If left(z,5)=\"atan(\" Then\n  Return \"atan\"\n EndIf\n If left(z,5)=\"sinh(\" Then\n  Return \"sinh\"\n EndIf\n If left(z,5)=\"cosh(\" Then\n  Return \"cosh\"\n EndIf\n If left(z,5)=\"tanh(\" Then\n  Return \"tanh\"\n EndIf\n If left(z,4)=\"exp(\" Then\n  Return \"exp\"\n EndIf\n If left(z,4)=\"sin(\" Then\n  Return \"sin\"\n EndIf\n If left(z,4)=\"cos(\" Then\n  Return \"cos\"\n EndIf\n If left(z,4)=\"tan(\" Then\n  Return \"tan\"\n EndIf\n If left(z,4)=\"sec(\" Then\n  Return \"sec\"\n EndIf\n If left(z,4)=\"csc(\" Then\n  Return \"csc\"\n EndIf\n If left(z,4)=\"cot(\" Then\n  Return \"cot\"\n EndIf\n If left(z,4)=\"log(\" Then\n  Return \"log\"\n EndIf\n If left(z,4)=\"abs(\" Then\n  Return \"abs\"\n EndIf\n If left(z,3)=\"ln(\" Then\n  Return \"ln\"\n EndIf\n Return \"\"\nEndFunc\n",
+			"file": "05_calc_funat.txt",
+			"file_size": 1055,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 1053,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_norm(s,v)=Func\n©6.1 Remove spaces before inserting explicit multiplication markers.\n©6.2 Examples: \"2x^2\" becomes \"2*x^2\" and \"(1/2)x\" becomes \"(1/2)*x\".\n Local t,r,i,c,p,p2,f\n t:=calc_clean(s)\n r:=\"\"\n For i,1,dim(t)\n  c:=mid(t,i,1)\n  p:=\"\"\n  p2:=\"\"\n  If i>1 Then\n   p:=mid(t,i-1,1)\n  EndIf\n  If i>2 Then\n   p2:=mid(t,i-2,1)\n  EndIf\n  f:=calc_funat(t,i)\n©6.3 Insert \"*\" before an implicit function product such as \"2sin(x)\".\n  If i>1 and f≠\"\" Then\n   If inString(\"0123456789\",p)>0 or p=\")\" Then\n    r:=r&\"*\"\n   ElseIf p=v and calc_alpha(p2)=0 Then\n    r:=r&\"*\"\n   EndIf\n  EndIf\n©6.4 Insert \"*\" before the variable in forms such as \"2x\" or \")x\".\n  If c=v and i>1 Then\n   If inString(\"0123456789\",p)>0 or p=\")\" Then\n    r:=r&\"*\"\n   EndIf\n  EndIf\n©6.5 Insert \"*\" before \"(\" in forms such as \"2(x+1)\", \"x(x+1)\", or \")(\".\n  If c=\"(\" and i>1 Then\n   If inString(\"0123456789\",p)>0 or p=\")\" Then\n    r:=r&\"*\"\n   ElseIf p=v and calc_alpha(p2)=0 Then\n    r:=r&\"*\"\n   EndIf\n  EndIf\n  r:=r&c\n EndFor\n Return r\nEndFunc\n",
+			"file": "06_calc_norm.txt",
+			"file_size": 1033,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 1026,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_strip(s)=Func\n©7.1 Remove one or more redundant outer parenthesis pairs.\n Local i,d,ok,c\n If dim(s)<2 Then\n  Return s\n EndIf\n If left(s,1)≠\"(\" or right(s,1)≠\")\" Then\n  Return s\n EndIf\n d:=0\n ok:=1\n For i,1,dim(s)\n  c:=mid(s,i,1)\n  If c=\"(\" Then\n   d:=d+1\n  EndIf\n  If c=\")\" Then\n   d:=d-1\n  EndIf\n  If d=0 and i<dim(s) Then\n   ok:=0\n   Exit\n  EndIf\n EndFor\n If ok=1 Then\n  Return calc_strip(mid(s,2,dim(s)-2))\n EndIf\n Return s\nEndFunc\n",
+			"file": "07_calc_strip.txt",
+			"file_size": 460,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 455,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_topop(s,k)=Func\n©8.1 Find a top-level operator while ignoring operators inside parentheses.\n©8.2 Mode 1 searches \"+\" and \"-\"; mode 2 searches \"*\" and \"/\"; mode 3 searches \"^\".\n Local i,d,c,p,last\n d:=0\n last:=0\n For i,1,dim(s)\n  c:=mid(s,i,1)\n  If c=\"(\" Then\n   d:=d+1\n  EndIf\n  If c=\")\" Then\n   d:=d-1\n  EndIf\n  If d=0 Then\n   If k=1 and (c=\"+\" or c=\"-\") Then\n    p:=\"\"\n    If i>1 Then\n     p:=mid(s,i-1,1)\n    EndIf\n©8.3 Ignore unary signs such as the \"-\" in \"-x\" or \"x^(-2)\".\n    If i>1 and inString(\"(+-*/^\",p)=0 Then\n     last:=i\n    EndIf\n   EndIf\n   If k=2 and (c=\"*\" or c=\"/\") Then\n    last:=i\n   EndIf\n©8.4 Powers associate to the right, so return the first top-level \"^\".\n   If k=3 and c=\"^\" Then\n    Return i\n   EndIf\n  EndIf\n EndFor\n Return last\nEndFunc\n",
+			"file": "08_calc_topop.txt",
+			"file_size": 790,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 786,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_hasvar(s,v)=Func\n©9.1 Detect the requested one-letter variable without matching letters inside function names.\n©9.2 For example variable \"x\" does not match the \"x\" inside \"exp(\".\n Local i,c,p,n\n If dim(v)≠1 Then\n  Return 0\n EndIf\n For i,1,dim(s)\n  c:=mid(s,i,1)\n  If c=v Then\n   p:=\"\"\n   n:=\"\"\n   If i>1 Then\n    p:=mid(s,i-1,1)\n   EndIf\n   If i<dim(s) Then\n    n:=mid(s,i+1,1)\n   EndIf\n   If calc_alpha(p)=0 and calc_alpha(n)=0 Then\n    Return 1\n   EndIf\n  EndIf\n EndFor\n Return 0\nEndFunc\n",
+			"file": "09_calc_hasvar.txt",
+			"file_size": 514,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 510,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_isnum(s)=Func\n©10.1 Return 1 for a rational numeric expression made only from numeric arithmetic characters.\n©10.2 Examples include \"2\", \"-3\", \"1/2\", and \"(3/4)\".\n Local t,i,c,d\n t:=calc_strip(s)\n If dim(t)=0 Then\n  Return 0\n EndIf\n d:=0\n For i,1,dim(t)\n  c:=mid(t,i,1)\n  If inString(\"0123456789.+-*/^()\",c)=0 Then\n   Return 0\n  EndIf\n  If c=\"(\" Then\n   d:=d+1\n  EndIf\n  If c=\")\" Then\n   d:=d-1\n  EndIf\n  If d<0 Then\n   Return 0\n  EndIf\n EndFor\n If d≠0 Then\n  Return 0\n EndIf\n Return 1\nEndFunc\n",
+			"file": "10_calc_isnum.txt",
+			"file_size": 518,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 514,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_nval(s)=Func\n©11.1 Evaluate arithmetic only after calc_isnum has identified a numeric expression.\n©11.2 This performs coefficient arithmetic; it does not evaluate symbolic algebra.\n If calc_isnum(s)=0 Then\n  Return \"\"\n EndIf\n Return string(expr(s))\nEndFunc\n",
+			"file": "11_calc_nval.txt",
+			"file_size": 279,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 277,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_parnum(s)=Func\n©12.1 Parenthesize coefficients that contain a fraction or signed arithmetic.\n Local t\n t:=calc_strip(s)\n If inString(t,\"/\")>0 Then\n  Return \"(\"&t&\")\"\n EndIf\n If left(t,1)=\"-\" and dim(t)>1 Then\n  Return \"(\"&t&\")\"\n EndIf\n If calc_topop(t,1)>0 or calc_topop(t,2)>0 Then\n  Return \"(\"&t&\")\"\n EndIf\n Return t\nEndFunc\n",
+			"file": "12_calc_parnum.txt",
+			"file_size": 348,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 347,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_powterm(b,n)=Func\n©13.1 Format a symbolic power with an explicitly parenthesized exponent.\n Local q\n q:=calc_nval(n)\n If q=\"\" Then\n  q:=calc_strip(n)\n EndIf\n If q=\"0\" Then\n  Return \"1\"\n EndIf\n If q=\"1\" Then\n  Return calc_strip(b)\n EndIf\n If dim(calc_strip(b))=1 and calc_alpha(calc_strip(b))=1 Then\n  Return calc_strip(b)&\"^(\"&q&\")\"\n EndIf\n Return \"(\"&calc_strip(b)&\")^(\"&q&\")\"\nEndFunc\n",
+			"file": "13_calc_powterm.txt",
+			"file_size": 407,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 406,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_mterm(c,v,n)=Func\n©14.1 Format a coefficient times a variable power without general simplification.\n©14.2 Fractional coefficients are parenthesized, and powers use the form \"^(n)\".\n Local a,p\n a:=calc_nval(c)\n If a=\"\" Then\n  a:=calc_strip(c)\n EndIf\n p:=calc_nval(n)\n If p=\"\" Then\n  p:=calc_strip(n)\n EndIf\n If a=\"0\" Then\n  Return \"0\"\n EndIf\n If p=\"0\" Then\n  Return a\n EndIf\n If p=\"1\" Then\n  If a=\"1\" Then\n   Return v\n  EndIf\n  If a=\"-1\" Then\n   Return \"-\"&v\n  EndIf\n  Return calc_parnum(a)&v\n EndIf\n If a=\"1\" Then\n  Return v&\"^(\"&p&\")\"\n EndIf\n If a=\"-1\" Then\n  Return \"-\"&v&\"^(\"&p&\")\"\n EndIf\n Return calc_parnum(a)&v&\"^(\"&p&\")\"\nEndFunc\n",
+			"file": "14_calc_mterm.txt",
+			"file_size": 658,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 656,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_mono(s,v)=Func\n©15.1 Recognize one monomial \"c*x^n\" and return {coefficient,exponent,\"1\"}.\n©15.2 Return {\"\",\"\",\"0\"} when the expression is not a supported monomial.\n Local t,p,a,b,m,c,n\n t:=calc_strip(s)\n If t=v Then\n  Return {\"1\",\"1\",\"1\"}\n EndIf\n©15.3 Handle a leading unary \"-\".\n If left(t,1)=\"-\" and dim(t)>1 Then\n  m:=calc_mono(mid(t,2),v)\n  If m[3]=\"1\" Then\n   c:=calc_nval(\"-1*(\"&m[1]&\")\")\n   Return {c,m[2],\"1\"}\n  EndIf\n EndIf\n©15.4 Handle a simple numeric power of the variable.\n p:=calc_topop(t,3)\n If p>0 Then\n  a:=calc_strip(left(t,p-1))\n  b:=calc_strip(mid(t,p+1))\n  If a=v and calc_isnum(b)=1 Then\n   Return {\"1\",calc_nval(b),\"1\"}\n  EndIf\n EndIf\n©15.5 Handle multiplication by a numeric coefficient.\n p:=calc_topop(t,2)\n If p>0 and mid(t,p,1)=\"*\" Then\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  If calc_isnum(a)=1 Then\n   m:=calc_mono(b,v)\n   If m[3]=\"1\" Then\n    c:=calc_nval(\"(\"&a&\")*(\"&m[1]&\")\")\n    Return {c,m[2],\"1\"}\n   EndIf\n  EndIf\n  If calc_isnum(b)=1 Then\n   m:=calc_mono(a,v)\n   If m[3]=\"1\" Then\n    c:=calc_nval(\"(\"&b&\")*(\"&m[1]&\")\")\n    Return {c,m[2],\"1\"}\n   EndIf\n  EndIf\n EndIf\n©15.6 Handle division of a monomial by a numeric constant.\n If p>0 and mid(t,p,1)=\"/\" Then\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  If calc_isnum(b)=1 Then\n   m:=calc_mono(a,v)\n   If m[3]=\"1\" Then\n    c:=calc_nval(\"(\"&m[1]&\")/(\"&b&\")\")\n    Return {c,m[2],\"1\"}\n   EndIf\n  EndIf\n EndIf\n Return {\"\",\"\",\"0\"}\nEndFunc\n",
+			"file": "15_calc_mono.txt",
+			"file_size": 1431,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 1425,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_ratio(a,b,v)=Func\n©16.1 Find a numeric ratio \"a/b\" when both expressions are matching monomials.\n©16.2 This supports substitution patterns such as \"x*cos(x^2)\".\n Local x,y\n If calc_norm(a,v)=calc_norm(b,v) Then\n  Return \"1\"\n EndIf\n x:=calc_mono(calc_norm(a,v),v)\n y:=calc_mono(calc_norm(b,v),v)\n If x[3]=\"1\" and y[3]=\"1\" and x[2]=y[2] Then\n  Return calc_nval(\"(\"&x[1]&\")/(\"&y[1]&\")\")\n EndIf\n Return \"\"\nEndFunc\n",
+			"file": "16_calc_ratio.txt",
+			"file_size": 432,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 430,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_scale(c,e)=Func\n©17.1 Multiply a symbolic result by one numeric coefficient without general simplification.\n Local a,p\n a:=calc_nval(c)\n If a=\"\" Then\n  a:=calc_strip(c)\n EndIf\n If a=\"0\" Then\n  Return \"0\"\n EndIf\n If a=\"1\" Then\n  Return e\n EndIf\n If a=\"-1\" Then\n  Return \"-(\"&e&\")\"\n EndIf\n©17.2 Keep a direct function result readable, for example \"(1/2)*ln(abs(x))\".\n p:=inString(e,\"(\")\n If p>1 and right(e,1)=\")\" and calc_topop(e,1)=0 and calc_topop(e,2)=0 Then\n  Return calc_parnum(a)&\"*\"&e\n EndIf\n If calc_topop(e,3)>0 Then\n  Return calc_parnum(a)&\"*\"&e\n EndIf\n Return calc_parnum(a)&\"*(\"&e&\")\"\nEndFunc\n",
+			"file": "17_calc_scale.txt",
+			"file_size": 626,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 624,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_farg(s,f)=Func\n©18.1 Return the argument of a complete supported function call, or \"\" when it is not a full call.\n Local t,n\n t:=calc_strip(s)\n n:=dim(f)\n If left(t,n+1)≠f&\"(\" Then\n  Return \"\"\n EndIf\n If right(t,1)≠\")\" Then\n  Return \"\"\n EndIf\n Return mid(t,n+2,dim(t)-n-2)\nEndFunc\n",
+			"file": "18_calc_farg.txt",
+			"file_size": 306,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 301,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_d(s,v)=Func\n©19.1 Recursive derivative engine for Larson Calculus I rule patterns.\n Local t,p,op,a,b,da,db,m,n,n1,u,du\n t:=calc_strip(s)\n©19.2 Constants differentiate to \"0\".\n If calc_hasvar(t,v)=0 Then\n  Return \"0\"\n EndIf\n©19.3 Apply top-level sum and difference rules.\n p:=calc_topop(t,1)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=calc_strip(left(t,p-1))\n  b:=calc_strip(mid(t,p+1))\n  da:=calc_d(a,v)\n  db:=calc_d(b,v)\n  If op=\"+\" Then\n   If da=\"0\" Then\n    Return db\n   EndIf\n   If db=\"0\" Then\n    Return da\n   EndIf\n   Return da&\"+\"&db\n  Else\n   If db=\"0\" Then\n    Return da\n   EndIf\n   If da=\"0\" Then\n    Return \"-(\"&db&\")\"\n   EndIf\n   Return da&\"-(\"&db&\")\"\n  EndIf\n EndIf\n©19.4 Use a direct monomial rule for \"c*x^n\".\n m:=calc_mono(t,v)\n If m[3]=\"1\" Then\n  n:=m[2]\n  If n=\"0\" Then\n   Return \"0\"\n  EndIf\n  n1:=calc_nval(\"(\"&n&\")-1\")\n  Return calc_mterm(calc_nval(\"(\"&m[1]&\")*(\"&n&\")\"),v,n1)\n EndIf\n©19.5 Apply product and quotient rules.\n p:=calc_topop(t,2)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=calc_strip(left(t,p-1))\n  b:=calc_strip(mid(t,p+1))\n  da:=calc_d(a,v)\n  db:=calc_d(b,v)\n  If op=\"*\" Then\n   If da=\"0\" Then\n    Return calc_scale(a,db)\n   EndIf\n   If db=\"0\" Then\n    Return calc_scale(b,da)\n   EndIf\n   Return \"(\"&da&\")*(\"&b&\")+(\"&a&\")*(\"&db&\")\"\n  Else\n   If db=\"0\" Then\n    Return \"(\"&da&\")/(\"&b&\")\"\n   EndIf\n   Return \"((\"&da&\")*(\"&b&\")-(\"&a&\")*(\"&db&\"))/(\"&b&\")^(2)\"\n  EndIf\n EndIf\n©19.6 Apply power rules, including constant-base exponentials.\n p:=calc_topop(t,3)\n If p>0 Then\n  a:=calc_strip(left(t,p-1))\n  b:=calc_strip(mid(t,p+1))\n  da:=calc_d(a,v)\n  db:=calc_d(b,v)\n  If calc_isnum(b)=1 Then\n   n:=calc_nval(b)\n   n1:=calc_nval(\"(\"&n&\")-1\")\n   If da=\"1\" Then\n    Return calc_parnum(n)&\"*\"&calc_powterm(a,n1)\n   EndIf\n   Return calc_parnum(n)&\"*\"&calc_powterm(a,n1)&\"*(\"&da&\")\"\n  EndIf\n  If calc_hasvar(a,v)=0 Then\n   If a=\"e\" Then\n    If db=\"1\" Then\n     Return t\n    EndIf\n    Return \"(\"&t&\")*(\"&db&\")\"\n   EndIf\n   If db=\"1\" Then\n    Return \"(\"&t&\")*ln(\"&a&\")\"\n   EndIf\n   Return \"(\"&t&\")*ln(\"&a&\")*(\"&db&\")\"\n  EndIf\n  Return \"(\"&t&\")*((\"&db&\")*ln(abs(\"&a&\"))+(\"&b&\")*(\"&da&\")/(\"&a&\"))\"\n EndIf\n©19.7 Apply elementary-function and chain rules.\n u:=calc_farg(t,\"sin\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"cos(\"&u&\")\"\n  Else\n   Return \"cos(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"cos\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"-sin(\"&u&\")\"\n  Else\n   Return \"-sin(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"tan\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"sec(\"&u&\")^(2)\"\n  Else\n   Return \"sec(\"&u&\")^(2)*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"sec\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"sec(\"&u&\")*tan(\"&u&\")\"\n  Else\n   Return \"sec(\"&u&\")*tan(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"csc\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"-csc(\"&u&\")*cot(\"&u&\")\"\n  Else\n   Return \"-csc(\"&u&\")*cot(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"cot\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"-csc(\"&u&\")^(2)\"\n  Else\n   Return \"-csc(\"&u&\")^(2)*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"exp\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"exp(\"&u&\")\"\n  Else\n   Return \"exp(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"ln\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"1/(\"&u&\")\"\n  Else\n   Return \"(\"&du&\")/(\"&u&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"log\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"1/(\"&u&\"*ln(10))\"\n  Else\n   Return \"(\"&du&\")/(\"&u&\"*ln(10))\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"sqrt\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"1/(2*sqrt(\"&u&\"))\"\n  Else\n   Return \"(\"&du&\")/(2*sqrt(\"&u&\"))\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"asin\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"1/sqrt(1-(\"&u&\")^(2))\"\n  Else\n   Return \"(\"&du&\")/sqrt(1-(\"&u&\")^(2))\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"acos\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"-1/sqrt(1-(\"&u&\")^(2))\"\n  Else\n   Return \"-(\"&du&\")/sqrt(1-(\"&u&\")^(2))\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"atan\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"1/(1+(\"&u&\")^(2))\"\n  Else\n   Return \"(\"&du&\")/(1+(\"&u&\")^(2))\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"sinh\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"cosh(\"&u&\")\"\n  Else\n   Return \"cosh(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"cosh\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"sinh(\"&u&\")\"\n  Else\n   Return \"sinh(\"&u&\")*(\"&du&\")\"\n  EndIf\n EndIf\n u:=calc_farg(t,\"tanh\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If du=\"1\" Then\n   Return \"sech(\"&u&\")^(2)\"\n  Else\n   Return \"sech(\"&u&\")^(2)*(\"&du&\")\"\n  EndIf\n EndIf\n©19.8 Return an explicit marker rather than guessing at an unknown form.\n Return \"UNSUPPORTED(\"&t&\")\"\nEndFunc\n",
+			"file": "19_calc_d.txt",
+			"file_size": 4870,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 4830,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_usub(f,g,v)=Func\n©20.1 Try a single-factor \"u\" substitution using an inner derivative match.\n Local t,u,du,r,n,n1,q,prim,p,a,b\n t:=calc_strip(g)\n prim:=\"\"\n u:=\"\"\n©20.2 Recognize elementary outer functions.\n u:=calc_farg(t,\"sin\")\n If u≠\"\" Then\n  prim:=\"-cos(\"&u&\")\"\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"cos\")\n  If u≠\"\" Then\n   prim:=\"sin(\"&u&\")\"\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"exp\")\n  If u≠\"\" Then\n   prim:=\"exp(\"&u&\")\"\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"sqrt\")\n  If u≠\"\" Then\n   prim:=calc_scale(\"2/3\",calc_powterm(u,\"3/2\"))\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"sec\")\n  If u≠\"\" Then\n   prim:=\"ln(abs(sec(\"&u&\")+tan(\"&u&\")))\"\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"csc\")\n  If u≠\"\" Then\n   prim:=\"-ln(abs(csc(\"&u&\")+cot(\"&u&\")))\"\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"tan\")\n  If u≠\"\" Then\n   prim:=\"-ln(abs(cos(\"&u&\")))\"\n  EndIf\n EndIf\n If u=\"\" Then\n  u:=calc_farg(t,\"cot\")\n  If u≠\"\" Then\n   prim:=\"ln(abs(sin(\"&u&\")))\"\n  EndIf\n EndIf\n©20.3 Recognize an outer numeric power such as \"(x^2+1)^3\".\n If u=\"\" Then\n  p:=calc_topop(t,3)\n  If p>0 Then\n   a:=calc_strip(left(t,p-1))\n   b:=calc_strip(mid(t,p+1))\n   If calc_isnum(b)=1 Then\n    n:=calc_nval(b)\n    u:=a\n    If n=\"-1\" Then\n     prim:=\"ln(abs(\"&u&\"))\"\n    Else\n     n1:=calc_nval(\"(\"&n&\")+1\")\n     prim:=calc_scale(calc_nval(\"1/(\"&n1&\")\"),calc_powterm(u,n1))\n    EndIf\n   EndIf\n  EndIf\n EndIf\n©20.4 Compare f with the derivative of the inner expression.\n If u=\"\" or prim=\"\" Then\n  Return \"\"\n EndIf\n du:=calc_d(u,v)\n If left(du,11)=\"UNSUPPORTED\" Then\n  Return \"\"\n EndIf\n q:=calc_ratio(f,du,v)\n If q=\"\" Then\n  Return \"\"\n EndIf\n Return calc_scale(q,prim)\nEndFunc\n",
+			"file": "20_calc_usub.txt",
+			"file_size": 1709,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 1689,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_i(s,v)=Func\n©21.1 Recursive antiderivative engine for bounded Larson Calculus I patterns.\n Local t,p,op,a,b,ia,ib,m,n,n1,c,u,du,q,r,den,dm,x,y\n t:=calc_strip(s)\n©21.2 A constant integrates to the constant times the requested variable.\n If calc_hasvar(t,v)=0 Then\n  If calc_isnum(t)=1 Then\n   Return calc_mterm(calc_nval(t),v,\"1\")\n  EndIf\n  Return \"(\"&t&\")*\"&v\n EndIf\n©21.3 Apply linearity to top-level sums and differences.\n p:=calc_topop(t,1)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  ia:=calc_i(a,v)\n  ib:=calc_i(b,v)\n  If left(ia,11)=\"UNSUPPORTED\" or left(ib,11)=\"UNSUPPORTED\" Then\n   Return \"UNSUPPORTED(\"&t&\")\"\n  EndIf\n  If op=\"+\" Then\n   Return ia&\"+\"&ib\n  Else\n   Return ia&\"-(\"&ib&\")\"\n  EndIf\n EndIf\n©21.4 Apply the power rule directly to monomials \"c*x^n\".\n m:=calc_mono(t,v)\n If m[3]=\"1\" Then\n  n:=m[2]\n  If n=\"-1\" Then\n   Return calc_scale(m[1],\"ln(abs(\"&v&\"))\")\n  EndIf\n  n1:=calc_nval(\"(\"&n&\")+1\")\n  c:=calc_nval(\"(\"&m[1]&\")/(\"&n1&\")\")\n  Return calc_mterm(c,v,n1)\n EndIf\n©21.5 Recognize a constant numerator over \"a*x\" and return a logarithm of \"x\".\n p:=calc_topop(t,2)\n If p>0 and mid(t,p,1)=\"/\" Then\n  a:=calc_strip(left(t,p-1))\n  den:=calc_strip(mid(t,p+1))\n  If calc_isnum(a)=1 Then\n   dm:=calc_mono(den,v)\n   If dm[3]=\"1\" and dm[2]=\"1\" Then\n    c:=calc_nval(\"(\"&a&\")/(\"&dm[1]&\")\")\n    Return calc_scale(c,\"ln(abs(\"&v&\"))\")\n   EndIf\n©21.6 Recognize a constant numerator over a general linear denominator.\n   du:=calc_d(den,v)\n   If calc_hasvar(du,v)=0 and calc_isnum(du)=1 and du≠\"0\" Then\n    c:=calc_nval(\"(\"&a&\")/(\"&du&\")\")\n    Return calc_scale(c,\"ln(abs(\"&den&\"))\")\n   EndIf\n©21.7 Recognize the inverse-tangent pattern \"1/(1+u^2)\" when \"u'\" is constant.\n   p:=calc_topop(den,1)\n   If p>0 and mid(den,p,1)=\"+\" Then\n    x:=calc_strip(left(den,p-1))\n    y:=calc_strip(mid(den,p+1))\n    If x=\"1\" Then\n     u:=y\n    ElseIf y=\"1\" Then\n     u:=x\n    Else\n     u:=\"\"\n    EndIf\n    If u≠\"\" Then\n     p:=calc_topop(u,3)\n     If p>0 and calc_nval(mid(u,p+1))=\"2\" Then\n      u:=calc_strip(left(u,p-1))\n      du:=calc_d(u,v)\n      If calc_isnum(du)=1 and du≠\"0\" Then\n       c:=calc_nval(\"(\"&a&\")/(\"&du&\")\")\n       Return calc_scale(c,\"atan(\"&u&\")\")\n      EndIf\n     EndIf\n    EndIf\n   EndIf\n©21.8 Recognize the inverse-sine pattern \"1/sqrt(1-u^2)\" when \"u'\" is constant.\n   u:=calc_farg(den,\"sqrt\")\n   If u≠\"\" Then\n    p:=calc_topop(u,1)\n    If p>0 and mid(u,p,1)=\"-\" and calc_strip(left(u,p-1))=\"1\" Then\n     x:=calc_strip(mid(u,p+1))\n     p:=calc_topop(x,3)\n     If p>0 and calc_nval(mid(x,p+1))=\"2\" Then\n      x:=calc_strip(left(x,p-1))\n      du:=calc_d(x,v)\n      If calc_isnum(du)=1 and du≠\"0\" Then\n       c:=calc_nval(\"(\"&a&\")/(\"&du&\")\")\n       Return calc_scale(c,\"asin(\"&x&\")\")\n      EndIf\n     EndIf\n    EndIf\n   EndIf\n  EndIf\n EndIf\n©21.9 Apply constant-multiple rules or try a single-factor \"u\" substitution.\n p:=calc_topop(t,2)\n If p>0 and mid(t,p,1)=\"*\" Then\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  If calc_hasvar(a,v)=0 and calc_isnum(a)=1 Then\n   r:=calc_i(b,v)\n   If left(r,11)≠\"UNSUPPORTED\" Then\n    Return calc_scale(a,r)\n   EndIf\n  EndIf\n  If calc_hasvar(b,v)=0 and calc_isnum(b)=1 Then\n   r:=calc_i(a,v)\n   If left(r,11)≠\"UNSUPPORTED\" Then\n    Return calc_scale(b,r)\n   EndIf\n  EndIf\n©21.10 Recognize the basic products \"sec(u)*tan(u)\" and \"csc(u)*cot(u)\".\n  u:=calc_farg(a,\"sec\")\n  If u≠\"\" and b=\"tan(\"&u&\")\" Then\n   du:=calc_d(u,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"sec(\"&u&\")\")\n   EndIf\n  EndIf\n  u:=calc_farg(b,\"sec\")\n  If u≠\"\" and a=\"tan(\"&u&\")\" Then\n   du:=calc_d(u,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"sec(\"&u&\")\")\n   EndIf\n  EndIf\n  u:=calc_farg(a,\"csc\")\n  If u≠\"\" and b=\"cot(\"&u&\")\" Then\n   du:=calc_d(u,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),\"csc(\"&u&\")\")\n   EndIf\n  EndIf\n  u:=calc_farg(b,\"csc\")\n  If u≠\"\" and a=\"cot(\"&u&\")\" Then\n   du:=calc_d(u,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),\"csc(\"&u&\")\")\n   EndIf\n  EndIf\n  r:=calc_usub(a,b,v)\n  If r≠\"\" Then\n   Return r\n  EndIf\n  r:=calc_usub(b,a,v)\n  If r≠\"\" Then\n   Return r\n  EndIf\n EndIf\n©21.11 Integrate elementary functions whose inner derivative is a numeric constant.\n u:=calc_farg(t,\"sin\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),\"cos(\"&u&\")\")\n  EndIf\n EndIf\n u:=calc_farg(t,\"cos\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"sin(\"&u&\")\")\n  EndIf\n EndIf\n u:=calc_farg(t,\"exp\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"exp(\"&u&\")\")\n  EndIf\n EndIf\n u:=calc_farg(t,\"tan\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),\"ln(abs(cos(\"&u&\")))\")\n  EndIf\n EndIf\n u:=calc_farg(t,\"cot\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"ln(abs(sin(\"&u&\")))\")\n  EndIf\n EndIf\n u:=calc_farg(t,\"sec\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   r:=\"ln(abs(sec(\"&u&\")+tan(\"&u&\")))\"\n   Return calc_scale(calc_nval(\"1/(\"&du&\")\"),r)\n  EndIf\n EndIf\n u:=calc_farg(t,\"csc\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   r:=\"ln(abs(csc(\"&u&\")+cot(\"&u&\")))\"\n   Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),r)\n  EndIf\n EndIf\n u:=calc_farg(t,\"sqrt\")\n If u≠\"\" Then\n  du:=calc_d(u,v)\n  If calc_isnum(du)=1 and du≠\"0\" Then\n   c:=calc_nval(\"2/(3*(\"&du&\"))\")\n   Return calc_scale(c,calc_powterm(u,\"3/2\"))\n  EndIf\n EndIf\n©21.12 Integrate a numeric power whose inner derivative is a numeric constant.\n p:=calc_topop(t,3)\n If p>0 Then\n  a:=calc_strip(left(t,p-1))\n  b:=calc_strip(mid(t,p+1))\n  If calc_isnum(b)=1 Then\n   n:=calc_nval(b)\n   If n=\"2\" Then\n    u:=calc_farg(a,\"sec\")\n    If u≠\"\" Then\n     du:=calc_d(u,v)\n     If calc_isnum(du)=1 and du≠\"0\" Then\n      Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"tan(\"&u&\")\")\n     EndIf\n    EndIf\n    u:=calc_farg(a,\"csc\")\n    If u≠\"\" Then\n     du:=calc_d(u,v)\n     If calc_isnum(du)=1 and du≠\"0\" Then\n      Return calc_scale(calc_nval(\"-1/(\"&du&\")\"),\"cot(\"&u&\")\")\n     EndIf\n    EndIf\n   EndIf\n   du:=calc_d(a,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    If n=\"-1\" Then\n     Return calc_scale(calc_nval(\"1/(\"&du&\")\"),\"ln(abs(\"&a&\"))\")\n    EndIf\n    n1:=calc_nval(\"(\"&n&\")+1\")\n    c:=calc_nval(\"1/((\"&du&\")*(\"&n1&\"))\")\n    Return calc_scale(c,calc_powterm(a,n1))\n   EndIf\n  EndIf\n©21.13 Integrate constant-base exponentials such as \"2^x\".\n  If calc_hasvar(a,v)=0 Then\n   du:=calc_d(b,v)\n   If calc_isnum(du)=1 and du≠\"0\" Then\n    If a=\"e\" Then\n     Return calc_scale(calc_nval(\"1/(\"&du&\")\"),t)\n    EndIf\n    Return \"(\"&t&\")/((\"&du&\")*ln(\"&a&\"))\"\n   EndIf\n  EndIf\n EndIf\n©21.14 Return an explicit marker for patterns outside the bounded rule set.\n Return \"UNSUPPORTED(\"&t&\")\"\nEndFunc\n",
+			"file": "21_calc_i.txt",
+			"file_size": 7135,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 7043,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_uint(s,m)=Func\n©22.1 Return a nonnegative integer value when the text contains digits only.\n©22.2 Return -1 when the exponent is not an integer or exceeds the expansion limit.\n Local t,i,c,n\n t:=calc_strip(s)\n If dim(t)=0 Then\n  Return -1\n EndIf\n For i,1,dim(t)\n  c:=mid(t,i,1)\n  If inString(\"0123456789\",c)=0 Then\n   Return -1\n  EndIf\n EndFor\n n:=expr(t)\n If n>m Then\n  Return -1\n EndIf\n Return n\nEndFunc\n",
+			"file": "22_calc_uint.txt",
+			"file_size": 428,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 426,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_poly(s,v)=Func\n©23.1 Combine a top-level sum when every term is a numeric monomial in one variable.\n©23.2 Return \"\" when any term requires non-polynomial algebra or symbolic identities.\n Local t,i,d,c,p,start,sgn,term,m,e,a,j,k,found,ex,co,out,z\n t:=calc_strip(calc_norm(s,v))\n ex:={}\n co:={}\n d:=0\n start:=1\n sgn:=1\n©23.3 Scan top-level additive terms while ignoring signs inside parentheses.\n For i,1,dim(t)+1\n  c:=\"\"\n  If i≤dim(t) Then\n   c:=mid(t,i,1)\n  EndIf\n  p:=\"\"\n  If i>1 and i≤dim(t) Then\n   p:=mid(t,i-1,1)\n  EndIf\n  If i=dim(t)+1 or (d=0 and i>start and (c=\"+\" or c=\"-\") and inString(\"(+-*/^\",p)=0) Then\n   term:=calc_strip(mid(t,start,i-start))\n   If dim(term)=0 Then\n    Return \"\"\n   EndIf\n©23.4 Convert each term into a coefficient and exponent.\n   If calc_isnum(term)=1 Then\n    e:=\"0\"\n    a:=calc_nval(term)\n   Else\n    m:=calc_mono(calc_norm(term,v),v)\n    If m[3]≠\"1\" Then\n     Return \"\"\n    EndIf\n    a:=m[1]\n    e:=m[2]\n   EndIf\n   If sgn=-1 Then\n    a:=calc_nval(\"-1*(\"&a&\")\")\n   EndIf\n©23.5 Accumulate coefficients for matching exponents in first-seen order.\n   found:=0\n   For j,1,dim(ex)\n    If ex[j]=e Then\n     co[j]:=calc_nval(\"(\"&co[j]&\")+(\"&a&\")\")\n     found:=1\n     Exit\n    EndIf\n   EndFor\n   If found=0 Then\n    ex:=augment(ex,{e})\n    co:=augment(co,{a})\n   EndIf\n   If i≤dim(t) Then\n    If c=\"-\" Then\n     sgn:=-1\n    Else\n     sgn:=1\n    EndIf\n    start:=i+1\n   EndIf\n  EndIf\n  If i≤dim(t) Then\n   If c=\"(\" Then\n    d:=d+1\n   EndIf\n   If c=\")\" Then\n    d:=d-1\n   EndIf\n  EndIf\n EndFor\n©23.6 Rebuild the reduced polynomial without reordering its powers.\n out:=\"\"\n For k,1,dim(ex)\n  If co[k]≠\"0\" Then\n   If left(co[k],1)=\"-\" Then\n    z:=calc_mterm(mid(co[k],2),v,ex[k])\n    If out=\"\" Then\n     out:=\"-\"&z\n    Else\n     out:=out&\"-\"&z\n    EndIf\n   Else\n    z:=calc_mterm(co[k],v,ex[k])\n    If out=\"\" Then\n     out:=z\n    Else\n     out:=out&\"+\"&z\n    EndIf\n   EndIf\n  EndIf\n EndFor\n If out=\"\" Then\n  Return \"0\"\n EndIf\n Return out\nEndFunc\n",
+			"file": "23_calc_poly.txt",
+			"file_size": 2008,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 1990,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_simp(s,v)=Func\n©24.1 Apply conservative algebra cleanup without general symbolic equivalence testing.\n Local t,p,op,a,b,sa,sb,ma,mb,c,n,u\n t:=calc_strip(calc_norm(s,v))\n If dim(t)=0 Then\n  Return t\n EndIf\n©24.2 Reduce expressions that contain numeric arithmetic only.\n If calc_isnum(t)=1 Then\n  Return calc_nval(t)\n EndIf\n©24.3 Simplify a leading unary minus without distributing it through a sum.\n If left(t,1)=\"-\" and dim(t)>1 Then\n  sa:=calc_simp(mid(t,2),v)\n  If sa=\"0\" Then\n   Return \"0\"\n  EndIf\n  If calc_isnum(sa)=1 Then\n   Return calc_nval(\"-(\"&sa&\")\")\n  EndIf\n  Return \"-(\"&sa&\")\"\n EndIf\n©24.4 Simplify top-level sums and differences.\n p:=calc_topop(t,1)\n If p>0 Then\n  u:=calc_poly(t,v)\n  If u≠\"\" Then\n   Return u\n  EndIf\n  op:=mid(t,p,1)\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  sa:=calc_simp(a,v)\n  sb:=calc_simp(b,v)\n  If calc_isnum(sa)=1 and calc_isnum(sb)=1 Then\n   Return calc_nval(\"(\"&sa&\")\"&op&\"(\"&sb&\")\")\n  EndIf\n  If op=\"+\" Then\n   If sa=\"0\" Then\n    Return sb\n   EndIf\n   If sb=\"0\" Then\n    Return sa\n   EndIf\n  Else\n   If sb=\"0\" Then\n    Return sa\n   EndIf\n   If sa=sb Then\n    Return \"0\"\n   EndIf\n  EndIf\n©24.5 Combine two directly adjacent monomials with the same exponent.\n  ma:=calc_mono(calc_norm(sa,v),v)\n  mb:=calc_mono(calc_norm(sb,v),v)\n  If ma[3]=\"1\" and mb[3]=\"1\" and ma[2]=mb[2] Then\n   If op=\"+\" Then\n    c:=calc_nval(\"(\"&ma[1]&\")+(\"&mb[1]&\")\")\n   Else\n    c:=calc_nval(\"(\"&ma[1]&\")-(\"&mb[1]&\")\")\n   EndIf\n   Return calc_mterm(c,v,ma[2])\n  EndIf\n©24.6 Combine two identical adjacent non-monomial terms only for addition.\n  If op=\"+\" and sa=sb Then\n   Return \"2*(\"&sa&\")\"\n  EndIf\n  If op=\"+\" Then\n   Return sa&\"+\"&sb\n  EndIf\n  Return sa&\"-(\"&sb&\")\"\n EndIf\n©24.7 Simplify top-level multiplication and division.\n p:=calc_topop(t,2)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  sa:=calc_simp(a,v)\n  sb:=calc_simp(b,v)\n  If op=\"*\" Then\n   If sa=\"0\" or sb=\"0\" Then\n    Return \"0\"\n   EndIf\n   If sa=\"1\" Then\n    Return sb\n   EndIf\n   If sb=\"1\" Then\n    Return sa\n   EndIf\n   If calc_isnum(sa)=1 and calc_isnum(sb)=1 Then\n    Return calc_nval(\"(\"&sa&\")*(\"&sb&\")\")\n   EndIf\n©24.8 Multiply monomials and numeric coefficients when the pattern is unambiguous.\n   ma:=calc_mono(calc_norm(sa,v),v)\n   mb:=calc_mono(calc_norm(sb,v),v)\n   If ma[3]=\"1\" and mb[3]=\"1\" Then\n    c:=calc_nval(\"(\"&ma[1]&\")*(\"&mb[1]&\")\")\n    n:=calc_nval(\"(\"&ma[2]&\")+(\"&mb[2]&\")\")\n    Return calc_mterm(c,v,n)\n   EndIf\n   If calc_isnum(sa)=1 and mb[3]=\"1\" Then\n    c:=calc_nval(\"(\"&sa&\")*(\"&mb[1]&\")\")\n    Return calc_mterm(c,v,mb[2])\n   EndIf\n   If calc_isnum(sb)=1 and ma[3]=\"1\" Then\n    c:=calc_nval(\"(\"&sb&\")*(\"&ma[1]&\")\")\n    Return calc_mterm(c,v,ma[2])\n   EndIf\n   Return \"(\"&sa&\")*(\"&sb&\")\"\n  Else\n   If sb=\"1\" Then\n    Return sa\n   EndIf\n   If calc_isnum(sa)=1 and calc_isnum(sb)=1 and sb≠\"0\" Then\n    Return calc_nval(\"(\"&sa&\")/(\"&sb&\")\")\n   EndIf\n©24.9 Divide a monomial by a known nonzero numeric constant.\n   ma:=calc_mono(calc_norm(sa,v),v)\n   If ma[3]=\"1\" and calc_isnum(sb)=1 and sb≠\"0\" Then\n    c:=calc_nval(\"(\"&ma[1]&\")/(\"&sb&\")\")\n    Return calc_mterm(c,v,ma[2])\n   EndIf\n   Return \"(\"&sa&\")/(\"&sb&\")\"\n  EndIf\n EndIf\n©24.10 Simplify powers only when the change is algebraically local and safe.\n p:=calc_topop(t,3)\n If p>0 Then\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  sa:=calc_simp(a,v)\n  sb:=calc_simp(b,v)\n  If sb=\"1\" Then\n   Return sa\n  EndIf\n  If sb=\"0\" and sa≠\"0\" Then\n   Return \"1\"\n  EndIf\n  If sa=\"1\" Then\n   Return \"1\"\n  EndIf\n  Return calc_powterm(sa,sb)\n EndIf\n©24.11 Simplify arguments of supported elementary functions without applying identities.\n u:=calc_farg(t,\"sqrt\")\n If u≠\"\" Then\n  Return \"sqrt(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"asin\")\n If u≠\"\" Then\n  Return \"asin(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"acos\")\n If u≠\"\" Then\n  Return \"acos(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"atan\")\n If u≠\"\" Then\n  Return \"atan(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"sinh\")\n If u≠\"\" Then\n  Return \"sinh(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"cosh\")\n If u≠\"\" Then\n  Return \"cosh(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"tanh\")\n If u≠\"\" Then\n  Return \"tanh(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"exp\")\n If u≠\"\" Then\n  Return \"exp(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"sin\")\n If u≠\"\" Then\n  Return \"sin(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"cos\")\n If u≠\"\" Then\n  Return \"cos(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"tan\")\n If u≠\"\" Then\n  Return \"tan(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"sec\")\n If u≠\"\" Then\n  Return \"sec(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"csc\")\n If u≠\"\" Then\n  Return \"csc(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"cot\")\n If u≠\"\" Then\n  Return \"cot(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"log\")\n If u≠\"\" Then\n  Return \"log(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"abs\")\n If u≠\"\" Then\n  Return \"abs(\"&calc_simp(u,v)&\")\"\n EndIf\n u:=calc_farg(t,\"ln\")\n If u≠\"\" Then\n  Return \"ln(\"&calc_simp(u,v)&\")\"\n EndIf\n©24.12 Leave unknown structures unchanged rather than guessing.\n Return t\nEndFunc\n",
+			"file": "24_calc_simp.txt",
+			"file_size": 5095,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 5041,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPub simplify(s,v)=Func\n©25.1 Public bounded simplifier for common Calculus I expression cleanup.\n©25.2 Input uses CAS-style text such as \"2x+3x\" with a one-letter variable.\n©25.3 This is not a full CAS simplifier and intentionally avoids domain-changing identities.\n Local t\n©25.4 Normalize implicit multiplication and remove spaces.\n t:=calc_norm(s,v)\n©25.5 Apply conservative recursive simplification rules.\n Return calc_simp(t,v)\nEndFunc\n",
+			"file": "25_simplify.txt",
+			"file_size": 456,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 451,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_subx(a,b,v)=Func\n©26.1 Subtract an expanded expression while flattening top-level additive parentheses.\n Local x,y,p,op,l,r,q\n x:=calc_simp(a,v)\n y:=calc_simp(b,v)\n©26.2 Apply \"A-(B+C)=A-B-C\" recursively.\n p:=calc_topop(y,1)\n If p>0 Then\n  op:=mid(y,p,1)\n  l:=left(y,p-1)\n  r:=mid(y,p+1)\n  q:=calc_subx(x,l,v)\n  If op=\"+\" Then\n   Return calc_subx(q,r,v)\n  EndIf\n©26.3 Apply \"A-(B-C)=A-B+C\" recursively.\n  Return calc_simp(q&\"+\"&r,v)\n EndIf\n©26.4 Convert subtraction of a leading negative into addition.\n If left(y,1)=\"-\" and dim(y)>1 Then\n  Return calc_simp(x&\"+\"&mid(y,2),v)\n EndIf\n Return calc_simp(x&\"-\"&y,v)\nEndFunc\n",
+			"file": "26_calc_subx.txt",
+			"file_size": 644,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 640,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPriv calc_dist(a,b,v)=Func\n©27.1 Distribute one product across top-level sums or differences.\n Local x,y,p,op,l,r,q1,q2\n x:=calc_simp(a,v)\n y:=calc_simp(b,v)\n©27.2 Distribute the left factor first when it is a sum or difference.\n p:=calc_topop(x,1)\n If p>0 Then\n  op:=mid(x,p,1)\n  l:=left(x,p-1)\n  r:=mid(x,p+1)\n  q1:=calc_dist(l,y,v)\n  q2:=calc_dist(r,y,v)\n  If op=\"+\" Then\n   Return calc_simp(q1&\"+\"&q2,v)\n  EndIf\n  Return calc_subx(q1,q2,v)\n EndIf\n©27.3 Distribute the right factor when it is a sum or difference.\n p:=calc_topop(y,1)\n If p>0 Then\n  op:=mid(y,p,1)\n  l:=left(y,p-1)\n  r:=mid(y,p+1)\n  q1:=calc_dist(x,l,v)\n  q2:=calc_dist(x,r,v)\n  If op=\"+\" Then\n   Return calc_simp(q1&\"+\"&q2,v)\n  EndIf\n  Return calc_subx(q1,q2,v)\n EndIf\n©27.4 Reduce each generated product only with the bounded simplifier.\n Return calc_simp(\"(\"&x&\")*(\"&y&\")\",v)\nEndFunc\n",
+			"file": "27_calc_dist.txt",
+			"file_size": 870,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 866,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			},
+			"undo_stack":
+			[
+			]
+		},
+		{
+			"contents": "Define LibPriv calc_expand(s,v)=Func\n©28.1 Recursively expand products and small positive integer powers.\n Local t,p,op,a,b,ea,eb,n,i,r,u\n t:=calc_strip(s)\n©28.2 Expand each side of a top-level sum or difference.\n p:=calc_topop(t,1)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  ea:=calc_expand(a,v)\n  eb:=calc_expand(b,v)\n  If op=\"+\" Then\n   Return calc_simp(ea&\"+\"&eb,v)\n  EndIf\n  Return calc_subx(ea,eb,v)\n EndIf\n©28.3 Distribute multiplication; retain division as a quotient.\n p:=calc_topop(t,2)\n If p>0 Then\n  op:=mid(t,p,1)\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  ea:=calc_expand(a,v)\n  eb:=calc_expand(b,v)\n  If op=\"*\" Then\n   Return calc_dist(ea,eb,v)\n  EndIf\n  Return calc_simp(\"(\"&ea&\")/(\"&eb&\")\",v)\n EndIf\n©28.4 Expand powers from \"^0\" through \"^6\" by repeated distribution.\n p:=calc_topop(t,3)\n If p>0 Then\n  a:=left(t,p-1)\n  b:=mid(t,p+1)\n  ea:=calc_expand(a,v)\n  n:=calc_uint(b,6)\n  If n=0 Then\n   Return \"1\"\n  EndIf\n  If n=1 Then\n   Return ea\n  EndIf\n  If n>1 Then\n   r:=ea\n   For i,2,n\n    r:=calc_dist(r,ea,v)\n   EndFor\n   Return calc_simp(r,v)\n  EndIf\n  Return calc_powterm(ea,b)\n EndIf\n©28.5 Do not expand through elementary-function boundaries.\n u:=calc_farg(t,\"sqrt\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"asin\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"acos\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"atan\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"sinh\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"cosh\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"tanh\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"exp\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"sin\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"cos\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"tan\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"sec\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"csc\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"cot\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"log\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"abs\")\n If u≠\"\" Then\n  Return t\n EndIf\n u:=calc_farg(t,\"ln\")\n If u≠\"\" Then\n  Return t\n EndIf\n©28.6 Apply only local cleanup to an atomic or unsupported structure.\n Return calc_simp(t,v)\nEndFunc\n",
+			"file": "28_calc_expand.txt",
+			"file_size": 2261,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 2221,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "Define LibPub expand(s,v)=Func\n©29.1 Public bounded expansion function for polynomial-style Calculus I expressions.\n©29.2 Products distribute over sums and powers through \"^6\" are expanded.\n©29.3 Quotient algebra, identities, factoring, and function transformations are not attempted.\n Local t\n©29.4 Normalize implicit multiplication and remove spaces.\n t:=calc_norm(s,v)\n©29.5 Expand and then apply only the bounded simplifier.\n Return calc_simp(calc_expand(t,v),v)\nEndFunc\n",
+			"file": "29_expand.txt",
+			"file_size": 480,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 475,
+				"encoding": "UTF-8",
+				"line_ending": "Unix"
+			},
+			"undo_stack":
+			[
+			]
+		},
+		{
+			"contents": "TI-Nspire CX II NON-CAS Calculus I symbolic library test notes\nA. Derivative tests\n1. deriv(\"2x^2\",\"x\") -> \"4x\"\n2. deriv(\"x^5\",\"x\") -> \"5x^(4)\"\n3. deriv(\"(1/2)x^3\",\"x\") -> \"(3/2)x^(2)\"\n4. deriv(\"7\",\"x\") -> \"0\"\n5. deriv(\"x^2+3x+5\",\"x\") -> \"2x+3\"\n6. deriv(\"sin(x)\",\"x\") -> \"cos(x)\"\n7. deriv(\"cos(x)\",\"x\") -> \"-sin(x)\"\n8. deriv(\"tan(x)\",\"x\") -> \"sec(x)^(2)\"\n9. deriv(\"sec(x)\",\"x\") -> \"sec(x)*tan(x)\"\n10. deriv(\"csc(x)\",\"x\") -> \"-csc(x)*cot(x)\"\n11. deriv(\"cot(x)\",\"x\") -> \"-csc(x)^(2)\"\n12. deriv(\"exp(x)\",\"x\") -> \"exp(x)\"\n13. deriv(\"ln(x)\",\"x\") -> \"1/(x)\"\n14. deriv(\"sqrt(x)\",\"x\") -> \"1/(2*sqrt(x))\"\n15. deriv(\"sin(x^2)\",\"x\") -> \"cos(x^2)*(2x)\"\n16. deriv(\"cos(3x+1)\",\"x\") -> \"-sin(3*x+1)*(3)\"\n17. deriv(\"(x+1)^3\",\"x\") -> \"3*(x+1)^(2)\"\n18. deriv(\"x*sin(x)\",\"x\") -> \"(1)*(sin(x))+(x)*(cos(x))\"\n19. deriv(\"x/(x+1)\",\"x\") -> \"((1)*(x+1)-(x)*(1))/(x+1)^(2)\"\n20. deriv(\"asin(x)\",\"x\") -> \"1/sqrt(1-(x)^(2))\"\n21. deriv(\"atan(x)\",\"x\") -> \"1/(1+(x)^(2))\"\nB. Integration tests\n22. integ(\"x\",\"x\") -> \"(1/2)x^(2) + C\"\n23. integ(\"(1/2)x\",\"x\") -> \"(1/4)x^(2) + C\"\n24. integ(\"2x^2\",\"x\") -> \"(2/3)x^(3) + C\"\n25. integ(\"x^(-1)\",\"x\") -> \"ln(abs(x)) + C\"\n26. integ(\"1/x\",\"x\") -> \"ln(abs(x)) + C\"\n27. integ(\"1/(2x)\",\"x\") -> \"(1/2)*ln(abs(x)) + C\"\n28. integ(\"3/(2x)\",\"x\") -> \"(3/2)*ln(abs(x)) + C\"\n29. integ(\"5\",\"x\") -> \"5x + C\"\n30. integ(\"sin(x)\",\"x\") -> \"-(cos(x)) + C\"\n31. integ(\"cos(x)\",\"x\") -> \"sin(x) + C\"\n32. integ(\"sin(2x)\",\"x\") -> \"(-1/2)*cos(2*x) + C\"\n33. integ(\"cos(3x+1)\",\"x\") -> \"(1/3)*sin(3*x+1) + C\"\n34. integ(\"exp(4x)\",\"x\") -> \"(1/4)*exp(4*x) + C\"\n35. integ(\"1/(2x+3)\",\"x\") -> \"(1/2)*ln(abs(2*x+3)) + C\"\n36. integ(\"2x*cos(x^2)\",\"x\") -> \"sin(x^2) + C\"\n37. integ(\"x*cos(x^2)\",\"x\") -> \"(1/2)*sin(x^2) + C\"\n38. integ(\"2x*exp(x^2)\",\"x\") -> \"exp(x^2) + C\"\n39. integ(\"2x*(x^2+1)^3\",\"x\") -> \"(1/4)*(x^2+1)^(4) + C\"\n40. integ(\"1/(1+x^2)\",\"x\") -> \"atan(x) + C\"\n41. integ(\"sec(x)^2\",\"x\") -> \"tan(x) + C\"\n42. integ(\"csc(x)^2\",\"x\") -> \"-(cot(x)) + C\"\n43. integ(\"tan(x)\",\"x\") -> \"-(ln(abs(cos(x)))) + C\"\n44. integ(\"sec(x)\",\"x\") -> \"ln(abs(sec(x)+tan(x))) + C\"\n45. deriv(\"e^x\",\"x\") -> \"e^x\"\n46. integ(\"e^x\",\"x\") -> \"e^x + C\"\n47. integ(\"1/sqrt(1-x^2)\",\"x\") -> \"asin(x) + C\"\n48. integ(\"sec(x)*tan(x)\",\"x\") -> \"sec(x) + C\"\n49. integ(\"csc(x)*cot(x)\",\"x\") -> \"-(csc(x)) + C\"\n50. integ(\"sqrt(x)\",\"x\") -> \"(2/3)*x^(3/2) + C\"\nC. Expected unsupported examples\n51. integ(\"ln(x)\",\"x\") -> \"UNSUPPORTED(ln(x))\"\n52. integ(\"x*ln(x)\",\"x\") -> \"UNSUPPORTED(x*ln(x))\"\n53. integ(\"sin(x^2)\",\"x\") -> \"UNSUPPORTED(sin(x^2))\"\n54. deriv(\"abs(x)\",\"x\") -> \"UNSUPPORTED(abs(x))\"\nD. Scope notes\n55. The variable parameter is intentionally limited to a one-letter variable such as \"x\" or \"t\".\n56. The library accepts implicit coefficient multiplication such as \"2x\" and \"(1/2)x\" and normalizes it internally.\n57. The calculus engine remains independent of algebra cleanup; optional simplify and expand functions are bounded helpers rather than a full CAS.\n58. Integration is rule-based and intentionally returns \"UNSUPPORTED(...)\" rather than guessing when no bounded Calculus I pattern matches.\nE. simplify and expand demonstration tests\n59. simplify(\"2x+3x\",\"x\") -> \"5x\"\n60. simplify(\"x*x\",\"x\") -> \"x^(2)\"\n61. expand(\"(x+1)*(x+2)\",\"x\") -> \"x^(2)+3x+2\"\n62. expand(\"(2x-3)^3\",\"x\") -> \"8x^(3)-36x^(2)+54x-27\"\nF. simplify limitations: expected intentionally incomplete results\n63. simplify(\"sin(x)^2+cos(x)^2\",\"x\") -> \"(sin(x))^(2)+(cos(x))^(2)\"\n64. Limitation for 63: no trigonometric-identity engine, so it does not reduce to \"1\".\n65. simplify(\"(x^2-1)/(x-1)\",\"x\") -> \"(x^(2)-1)/(x-1)\"\n66. Limitation for 65: no factoring and symbolic cancellation are attempted.\n67. simplify(\"1/x+1/(x+1)\",\"x\") -> \"(1)/(x)+(1)/(x+1)\"\n68. Limitation for 67: no symbolic common-denominator engine is attempted.\n69. simplify(\"sqrt(x^2)\",\"x\") -> \"sqrt(x^(2))\"\n70. Limitation for 69: no domain-aware rewrite to \"abs(x)\" is attempted.\n71. simplify(\"(x^2)^3\",\"x\") -> \"(x^(2))^(3)\"\n72. Limitation for 71: nested symbolic powers are not combined into \"x^(6)\".\n73. expand(\"(x+1)^7\",\"x\") -> \"(x+1)^(7)\"\n74. Limitation for 73: bounded polynomial expansion stops above exponent \"6\" to control time and expression growth.\nG. Updated scope notes\n75. simplify performs numeric cleanup, local identity removal, monomial multiplication, and bounded one-variable polynomial term collection.\n76. expand distributes products and expands nonnegative integer powers through exponent \"6\", then calls the bounded simplifier.\n77. Neither function performs general factoring, symbolic cancellation, common denominators, trigonometric identities, radical identities, or domain reasoning.\n",
+			"file": "90_TEST_NOTES.txt",
+			"file_size": 4588,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 4588,
+				"line_ending": "Unix"
+			}
+		},
+		{
+			"contents": "TI-Nspire CX II NON-CAS Calculus I library source installation order\n1. Create one TI-Nspire library document in MyLib, for example \"calc1.tns\".\n2. Put all definitions in Problem 1 of that library document.\n3. Add the shared helper functions first, then the public functions.\n4. Core parsing helpers: calc_clean, calc_alpha, calc_funat, calc_strip, calc_topop, calc_hasvar, calc_isnum, calc_nval, calc_parnum, calc_powterm, calc_mterm, calc_mono, calc_norm.\n5. Calculus helpers: calc_ratio, calc_scale, calc_farg, calc_d, calc_usub, calc_i.\n6. Algebra helpers: calc_uint, calc_poly, calc_simp, calc_subx, calc_dist, calc_expand.\n7. Add public functions deriv, integ, simplify, and expand last.\n8. Use \"Check Syntax & Store\" for every function.\n9. Save the library document in MyLib and refresh libraries.\n10. From another document, examples are calc1\\deriv(\"2x^2\",\"x\"), calc1\\integ(\"1/(2x)\",\"x\"), calc1\\simplify(\"2x+3x\",\"x\"), and calc1\\expand(\"(x+1)^3\",\"x\").\n11. Keep Calculation Mode in Auto so rational coefficient arithmetic remains exact where supported.\n12. simplify is deliberately bounded: it performs numeric cleanup, local identities, monomial operations, and one-variable polynomial term collection, but not a full CAS simplification.\n13. expand distributes polynomial-style products and expands nonnegative integer powers only through exponent \"6\" to control expression growth.\n14. The public name expand is intended for the TI-Nspire CX II NON-CAS. CAS systems already reserve expand as a built-in command.\n15. These files are plain-text source for copy/paste into the Program Editor; they are not compiled \".tns\" files.\n",
+			"file": "91_INSTALL_ORDER.txt",
+			"file_size": 1633,
+			"file_write_time": 134349595120000000,
+			"settings":
+			{
+				"buffer_size": 1633,
+				"line_ending": "Unix"
+			},
+			"undo_stack":
+			[
+			]
+		}
+	],
+	"build_system": "",
+	"build_system_choices":
+	[
+	],
+	"build_varint": "",
+	"command_palette":
+	{
+		"height": 0.0,
+		"last_filter": "",
+		"selected_items":
+		[
+		],
+		"width": 0.0
+	},
+	"console":
+	{
+		"height": 0.0,
+		"history":
+		[
+		]
+	},
+	"distraction_free":
+	{
+		"menu_visible": true,
+		"show_minimap": false,
+		"show_open_files": false,
+		"show_tabs": false,
+		"side_bar_visible": false,
+		"status_bar_visible": false
+	},
+	"file_history":
+	[
+		"/Users/chrisathanas/Dropbox/Mac/Downloads/TI_Nspire_U_Substitution_General_v3.txt",
+		"/Users/chrisathanas/Dropbox/Mac/Documents/TI-Nspire CX/TI-NSpire My Docs/Calculus - polyderiv:polyiteg/Define LibPub polyinteg(eq_str)=",
+		"/Users/chrisathanas/Dropbox/Mac/Documents/TI-Nspire CX/TI-NSpire My Docs/Calculus - polyderiv:polyiteg/Define LibPub polyderiv(eq_str)=",
+		"/Users/chrisathanas/Dropbox/Mac/Documents/TI-Nspire CX/TI-NSpire My Docs/Calculus - polyderiv:polyiteg/Define term_i(t_str)=",
+		"/Users/chrisathanas/Dropbox/Mac/Documents/TI-Nspire CX/TI-NSpire My Docs/Calculus - polyderiv:polyiteg/Define term_d(t_str)=.txt",
+		"/Users/chrisathanas/Dropbox/Mac/Documents/TI-Nspire CX/TI-NSpire My Docs/Define term_d_old(t_str)=.txt",
+		"/Users/chrisathanas/Dropbox/Mac/Documents/TI-Nspire CX/TI-NSpire My Docs/Define term_i(t_str)=",
+		"/Users/chrisathanas/Dropbox/Mac/Documents/TI-Nspire CX/TI-NSpire My Docs/Define polyinteg(eq_str)=",
+		"/Users/chrisathanas/Dropbox/Mac/Documents/TI-Nspire CX/TI-NSpire My Docs/Define term_d(t_str)=.txt",
+		"/Users/chrisathanas/Dropbox/Mac/Downloads/Calculus Sim Limits vs Infinitesimals/index.html",
+		"/Users/chrisathanas/Dropbox/Mac/Downloads/calculus_sim_2.html",
+		"/Users/chrisathanas/Dropbox/Mac/Documents/TI-EVO/Pi_Ratio.py"
+	],
+	"find":
+	{
+		"height": 24.0
+	},
+	"find_in_files":
+	{
+		"height": 0.0,
+		"where_history":
+		[
+		]
+	},
+	"find_state":
+	{
+		"case_sensitive": false,
+		"find_history":
+		[
+		],
+		"highlight": true,
+		"in_selection": false,
+		"preserve_case": false,
+		"regex": false,
+		"replace_history":
+		[
+		],
+		"reverse": false,
+		"scrollbar_highlights": true,
+		"show_context": true,
+		"use_buffer2": true,
+		"use_gitignore": true,
+		"whole_word": false,
+		"wrap": true
+	},
+	"groups":
+	[
+		{
+			"sheets":
+			[
+				{
+					"buffer": 0,
+					"file": "92_SIMPLIFY_EXPAND_NOTES.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 996,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 3,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 32,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 1,
+					"file": "00_ALL_FUNCTIONS.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 35775,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 2,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 31,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 2,
+					"file": "01_deriv.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 379,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage"
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 3,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 3,
+					"file": "02_integ.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 499,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 30,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 4,
+					"file": "03_calc_clean.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 200,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								200,
+								200
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 2,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 5,
+					"file": "04_calc_alpha.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 215,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 29,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 6,
+					"file": "05_calc_funat.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 1053,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 28,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 7,
+					"file": "06_calc_norm.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 1026,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 2,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 27,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 8,
+					"file": "07_calc_strip.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 455,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 26,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 9,
+					"file": "08_calc_topop.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 786,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 3,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 25,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 10,
+					"file": "09_calc_hasvar.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 510,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 24,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 11,
+					"file": "10_calc_isnum.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 514,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 23,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 12,
+					"file": "11_calc_nval.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 277,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 22,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 13,
+					"file": "12_calc_parnum.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 347,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 21,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 14,
+					"file": "13_calc_powterm.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 406,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 20,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 15,
+					"file": "14_calc_mterm.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 656,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 19,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 16,
+					"file": "15_calc_mono.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 1425,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 18,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 17,
+					"file": "16_calc_ratio.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 430,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 17,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 18,
+					"file": "17_calc_scale.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 624,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 16,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 19,
+					"file": "18_calc_farg.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 301,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 15,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 20,
+					"file": "19_calc_d.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 4830,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 14,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 21,
+					"file": "20_calc_usub.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 1689,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 13,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 22,
+					"file": "21_calc_i.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 7043,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 3,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 12,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 23,
+					"file": "22_calc_uint.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 426,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 11,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 24,
+					"file": "23_calc_poly.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 1990,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 3,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 10,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 25,
+					"file": "24_calc_simp.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 5041,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 2,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 9,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 26,
+					"file": "25_simplify.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 451,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage"
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 8,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 27,
+					"file": "26_calc_subx.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 640,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 2,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 7,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 28,
+					"file": "27_calc_dist.txt",
+					"selected": true,
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 866,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								271,
+								271
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 0,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 29,
+					"file": "28_calc_expand.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 2221,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage",
+							"tab_size": 4,
+							"translate_tabs_to_spaces": true
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 6,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 30,
+					"file": "29_expand.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 475,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								475,
+								475
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage"
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 1,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 31,
+					"file": "90_TEST_NOTES.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 4588,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								0,
+								0
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage"
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 5,
+					"stack_multiselect": false,
+					"type": "text"
+				},
+				{
+					"buffer": 32,
+					"file": "91_INSTALL_ORDER.txt",
+					"semi_transient": false,
+					"settings":
+					{
+						"buffer_size": 1633,
+						"regions":
+						{
+						},
+						"selection":
+						[
+							[
+								206,
+								206
+							]
+						],
+						"settings":
+						{
+							"syntax": "Packages/Text/Plain text.tmLanguage"
+						},
+						"translation.x": 0.0,
+						"translation.y": 0.0,
+						"zoom_level": 1.0
+					},
+					"stack_index": 4,
+					"stack_multiselect": false,
+					"type": "text"
+				}
+			]
+		}
+	],
+	"incremental_find":
+	{
+		"height": 24.0
+	},
+	"input":
+	{
+		"height": 0.0
+	},
+	"layout":
+	{
+		"cells":
+		[
+			[
+				0,
+				0,
+				1,
+				1
+			]
+		],
+		"cols":
+		[
+			0.0,
+			1.0
+		],
+		"rows":
+		[
+			0.0,
+			1.0
+		]
+	},
+	"menu_visible": true,
+	"output.find_results":
+	{
+		"height": 0.0,
+		"history":
+		[
+		]
+	},
+	"pinned_build_system": "",
+	"project": "Calc1Processor",
+	"replace":
+	{
+		"height": 44.0
+	},
+	"save_all_on_build": true,
+	"select_file":
+	{
+		"height": 0.0,
+		"last_filter": "",
+		"selected_items":
+		[
+		],
+		"width": 0.0
+	},
+	"select_project":
+	{
+		"height": 500.0,
+		"last_filter": "",
+		"selected_items":
+		[
+			[
+				"",
+				"~/Dropbox/Mac/Documents/TI-Nspire CX/TI-NSpire My Docs/partial_frac/partial_frac.sublime-project"
+			]
+		],
+		"width": 380.0
+	},
+	"select_symbol":
+	{
+		"height": 0.0,
+		"last_filter": "",
+		"selected_items":
+		[
+		],
+		"width": 0.0
+	},
+	"selected_group": 0,
+	"settings":
+	{
+	},
+	"show_minimap": false,
+	"show_open_files": false,
+	"show_tabs": true,
+	"side_bar_visible": true,
+	"side_bar_width": 150.0,
+	"status_bar_visible": true,
+	"template_settings":
+	{
+	}
+}

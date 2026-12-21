@@ -1,0 +1,14 @@
+Define LibPriv h_function_arg(s,f)=
+Func
+©18.1 Extract the argument of a complete function call.
+ Local txt,n
+ txt:=h_strip_parens(s)
+ n:=dim(f)
+ If left(txt,n+1)≠f&"(" Then
+  Return ""
+ EndIf
+ If right(txt,1)≠")" Then
+  Return ""
+ EndIf
+ Return mid(txt,n+2,dim(txt)-n-2)
+EndFunc

@@ -1,0 +1,19 @@
+Define LibPriv h_format_power(b,n)=
+Func
+©13.1 Put parentheses around the exponent.
+ Local q
+ q:=h_eval_number(n)
+ If q="" Then
+  q:=h_strip_parens(n)
+ EndIf
+ If q="0" Then
+  Return "1"
+ EndIf
+ If q="1" Then
+  Return h_strip_parens(b)
+ EndIf
+ If dim(h_strip_parens(b))=1 and h_is_letter(h_strip_parens(b))=1 Then
+  Return h_strip_parens(b)&"^("&q&")"
+ EndIf
+ Return "("&h_strip_parens(b)&")^("&q&")"
+EndFunc
