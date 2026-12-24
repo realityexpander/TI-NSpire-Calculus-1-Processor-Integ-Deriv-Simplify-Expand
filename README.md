@@ -4,6 +4,8 @@
 
 Calc 1 Processor applies algebra and calculus rules to single-variable expressions. Enter `integ("2x*cos(x^2)","x")` to get `sin(x^2) + C`. Change the leading factor from `2x` to `x` and the answer picks up a factor of `1/2`. That pair is a quick way to see how the library handles substitution.
 
+link to conversation: https://chatgpt.com/share/6b2cb1e5-e220-83ea-bb88-b2471168768d
+
 | I want to… | Public function | First call |
 | --- | --- | --- |
 | Collect like terms | [`simplify`](#simplification) | `simplify("2x+3x","x")` |
