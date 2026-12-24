@@ -1,0 +1,70 @@
+Define LibPriv h_monomial(s,v)=
+Func
+©15.1 Read the coefficient and exponent of "c*x^n".
+©15.2 The third list item is "1" on success or "0" on failure.
+ Local txt,p,a,b,m,c,y,n
+ txt:=h_strip_parens(s)
+ If txt=v Then
+  Return {"1","1","1"}
+ EndIf
+©15.3 A sum or difference cannot be a single monomial.
+ If inString(txt,v)=0 Then
+  Return {"","","0"}
+ EndIf
+ If h_top_operator(txt,1)>0 Then
+  Return {"","","0"}
+ EndIf
+©15.4 Handle a leading unary "-".
+ If left(txt,1)="-" and dim(txt)>1 Then
+  m:=h_monomial(mid(txt,2),v)
+  If m[3]="1" Then
+   c:=h_eval_number("-1*("&m[1]&")")
+   Return {c,m[2],"1"}
+  EndIf
+ EndIf
+©15.5 Split products and quotients before reading a power.
+ p:=h_top_operator(txt,2)
+ If p=0 Then
+  p:=h_top_operator(txt,3)
+  If p>0 Then
+   a:=h_strip_parens(left(txt,p-1))
+   b:=h_strip_parens(mid(txt,p+1))
+   If a=v and h_is_numeric(b)=1 Then
+    Return {"1",h_eval_number(b),"1"}
+   EndIf
+  EndIf
+  Return {"","","0"}
+ EndIf
+©15.6 Read both factors as coefficient and exponent pairs.
+ a:=left(txt,p-1)
+ b:=mid(txt,p+1)
+ If h_is_numeric(a)=1 Then
+  m:={h_eval_number(a),"0","1"}
+ Else
+  m:=h_monomial(a,v)
+ EndIf
+ If m[3]≠"1" Then
+  Return {"","","0"}
+ EndIf
+ If h_is_numeric(b)=1 Then
+  y:={h_eval_number(b),"0","1"}
+ Else
+  y:=h_monomial(b,v)
+ EndIf
+ If y[3]≠"1" Then
+  Return {"","","0"}
+ EndIf
+©15.7 Add exponents for products such as "x*x".
+ If mid(txt,p,1)="*" Then
+  c:=h_eval_number("("&m[1]&")*("&y[1]&")")
+  n:=h_eval_number("("&m[2]&")+("&y[2]&")")
+ Else
+©15.8 Subtract exponents for quotients such as "1/x^2".
+  If y[1]="0" Then
+   Return {"","","0"}
+  EndIf
+  c:=h_eval_number("("&m[1]&")/("&y[1]&")")
+  n:=h_eval_number("("&m[2]&")-("&y[2]&")")
+ EndIf
+ Return {c,n,"1"}
+EndFunc

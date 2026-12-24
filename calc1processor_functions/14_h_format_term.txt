@@ -1,0 +1,36 @@
+Define LibPriv h_format_term(c,v,n)=
+Func
+©14.1 Format a term of the form "c*x^n".
+©14.2 Fractional coefficients are parenthesized, and powers use the form "^(n)".
+ Local a,p
+ a:=h_eval_number(c)
+ If a="" Then
+  a:=h_strip_parens(c)
+ EndIf
+ p:=h_eval_number(n)
+ If p="" Then
+  p:=h_strip_parens(n)
+ EndIf
+ If a="0" Then
+  Return "0"
+ EndIf
+ If p="0" Then
+  Return a
+ EndIf
+ If p="1" Then
+  If a="1" Then
+   Return v
+  EndIf
+  If a="-1" Then
+   Return "-"&v
+  EndIf
+  Return h_wrap_coeff(a)&v
+ EndIf
+ If a="1" Then
+  Return v&"^("&p&")"
+ EndIf
+ If a="-1" Then
+  Return "-"&v&"^("&p&")"
+ EndIf
+ Return h_wrap_coeff(a)&v&"^("&p&")"
+EndFunc

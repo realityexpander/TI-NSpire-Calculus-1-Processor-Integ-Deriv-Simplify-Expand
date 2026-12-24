@@ -1,0 +1,11 @@
+Define LibPub erfi(x)=
+Func
+©33.1 The imaginary error function is real for real "x".
+ Local t
+ If x=0 Then
+  Return 0
+ EndIf
+ t:=0
+©33.2 Scale the integral of "exp(t^2)" by "2/√(π)".
+ Return (2/√(π))*nInt(^(t^2),t,0,x)
+EndFunc

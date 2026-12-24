@@ -1,0 +1,20 @@
+Define LibPriv h_drop_spaces(s)=
+Func
+©3.1 Leave clean input unchanged.
+ Local i,c,r
+ If inString(s," ")=0 and inString(s,"−")=0 Then
+  Return s
+ EndIf
+©3.2 Use "-" for both minus signs and remove spaces.
+ r:=""
+ For i,1,dim(s)
+  c:=mid(s,i,1)
+  If c="−" Then
+   c:="-"
+  EndIf
+  If c≠" " Then
+   r:=r&c
+  EndIf
+ EndFor
+ Return r
+EndFunc

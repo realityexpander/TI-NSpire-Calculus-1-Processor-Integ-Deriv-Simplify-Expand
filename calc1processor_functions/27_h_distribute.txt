@@ -1,0 +1,35 @@
+Define LibPriv h_distribute(a,b,v)=
+Func
+©27.1 Distribute a product over sums or differences.
+ Local x,y,p,op,l,r,q1,q2
+ x:=h_simplify(a,v)
+ y:=h_simplify(b,v)
+©27.2 Distribute the left factor first.
+ p:=h_top_operator(x,1)
+ If p>0 Then
+  op:=mid(x,p,1)
+  l:=left(x,p-1)
+  r:=mid(x,p+1)
+  q1:=h_distribute(l,y,v)
+  q2:=h_distribute(r,y,v)
+  If op="+" Then
+   Return h_simplify(q1&"+"&q2,v)
+  EndIf
+  Return h_subtract(q1,q2,v)
+ EndIf
+©27.3 Then distribute the right factor.
+ p:=h_top_operator(y,1)
+ If p>0 Then
+  op:=mid(y,p,1)
+  l:=left(y,p-1)
+  r:=mid(y,p+1)
+  q1:=h_distribute(x,l,v)
+  q2:=h_distribute(x,r,v)
+  If op="+" Then
+   Return h_simplify(q1&"+"&q2,v)
+  EndIf
+  Return h_subtract(q1,q2,v)
+ EndIf
+©27.4 Simplify each product.
+ Return h_simplify("("&x&")*("&y&")",v)
+EndFunc

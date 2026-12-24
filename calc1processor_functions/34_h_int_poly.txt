@@ -1,0 +1,80 @@
+Define LibPriv h_int_poly(a,b,v)=
+Func
+©34.1 Distribute two short polynomials after substitution fails.
+ Local txt,i,j,p,term,m,c,n,sgn,cf,pw,split,cs,k,r
+ cf:={}
+ pw:={}
+ split:=0
+ For i,1,2
+  If i=1 Then
+   txt:=h_strip_parens(a)
+  Else
+   txt:=h_strip_parens(b)
+  EndIf
+©34.2 Read at most four signed terms per factor from the right.
+  For j,1,4
+   p:=h_top_operator(txt,1)
+   sgn:=1
+   If p>0 Then
+    If j=4 Then
+     Return ""
+    EndIf
+    If mid(txt,p,1)="-" Then
+     sgn:=−1
+    EndIf
+    term:=mid(txt,p+1)
+    txt:=left(txt,p-1)
+   Else
+    term:=txt
+   EndIf
+©34.3 Accept numeric coefficients and powers from "0" through "6".
+   If h_is_numeric(term)=1 Then
+    c:=expr(term)
+    n:=0
+   Else
+    m:=h_monomial(term,v)
+    If m[3]≠"1" Then
+     Return ""
+    EndIf
+    n:=h_bounded_int(m[2],6)
+    If n<0 Then
+     Return ""
+    EndIf
+    c:=expr(m[1])
+   EndIf
+   cf:=augment(cf,{sgn*c})
+   pw:=augment(pw,{n})
+   If p=0 Then
+    Exit
+   EndIf
+  EndFor
+  If i=1 Then
+   split:=dim(cf)
+  EndIf
+ EndFor
+©34.4 Multiply each pair once and collect equal powers.
+ cs:={0,0,0,0,0,0,0,0,0,0,0,0,0}
+ For i,1,split
+  For j,split+1,dim(cf)
+   k:=pw[i]+pw[j]+1
+   cs[k]:=cs[k]+cf[i]*cf[j]
+  EndFor
+ EndFor
+©34.5 Slot "k" holds the coefficient of the power "k-1".
+ r:=""
+ For i,1,13
+  k:=14-i
+  If cs[k]≠0 Then
+   If cs[k]<0 Then
+    r:=r&"-"
+   ElseIf r≠"" Then
+    r:=r&"+"
+   EndIf
+   r:=r&h_format_term(string(abs(cs[k])/k),v,string(k))
+  EndIf
+ EndFor
+ If r="" Then
+  Return "0"
+ EndIf
+ Return r
+EndFunc

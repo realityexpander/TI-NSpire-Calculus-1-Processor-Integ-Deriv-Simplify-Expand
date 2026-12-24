@@ -1,0 +1,44 @@
+Define LibPriv h_insert_mult(s,v)=
+Func
+©6.1 Make implicit multiplication explicit.
+©6.2 Convert "2x^2" to "2*x^2".
+ Local txt,r,i,c,p,p2,f
+ txt:=h_drop_spaces(s)
+ r:=""
+ For i,1,dim(txt)
+  c:=mid(txt,i,1)
+  p:=""
+  p2:=""
+  If i>1 Then
+   p:=mid(txt,i-1,1)
+  EndIf
+  If i>2 Then
+   p2:=mid(txt,i-2,1)
+  EndIf
+  f:=h_function_at(txt,i)
+©6.3 Insert "*" before an implicit function product such as "2sin(x)".
+  If i>1 and f≠"" Then
+   If inString("0123456789",p)>0 or p=")" Then
+    r:=r&"*"
+   ElseIf p=v and h_is_letter(p2)=0 Then
+    r:=r&"*"
+   EndIf
+  EndIf
+©6.4 Insert "*" before the variable in forms such as "2x" or ")x".
+  If c=v and i>1 Then
+   If inString("0123456789",p)>0 or p=")" Then
+    r:=r&"*"
+   EndIf
+  EndIf
+©6.5 Insert "*" before "(" in forms such as "2(x+1)", "x(x+1)", or ")(".
+  If c="(" and i>1 Then
+   If inString("0123456789",p)>0 or p=")" Then
+    r:=r&"*"
+   ElseIf p=v and h_is_letter(p2)=0 Then
+    r:=r&"*"
+   EndIf
+  EndIf
+  r:=r&c
+ EndFor
+ Return r
+EndFunc

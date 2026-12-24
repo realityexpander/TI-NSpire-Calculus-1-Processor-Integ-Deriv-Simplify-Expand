@@ -1,0 +1,15 @@
+Define LibPriv h_eval_number(s)=
+Func
+©11.1 Validate the numeric text before calling "expr".
+ Local txt,n
+ txt:=h_drop_spaces(s)
+ If h_is_numeric(txt)=0 Then
+  Return ""
+ EndIf
+©11.2 Attach "-" to the magnitude so the parser reads the sign.
+ n:=expr(txt)
+ If n<0 Then
+  Return "-"&string(abs(n))
+ EndIf
+ Return string(n)
+EndFunc

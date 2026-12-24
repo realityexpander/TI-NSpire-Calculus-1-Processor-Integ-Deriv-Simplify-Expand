@@ -1,0 +1,18 @@
+Define LibPub fresnels_un(x)=
+Func
+©32.1 Unnormalized Fresnel sine integral from "0" to "x".
+ Local t,k
+ If x=0 Then
+  Return 0
+ EndIf
+ t:=0
+©32.2 Express one radian in the current angle unit.
+ k:=1
+ If getMode(2)=2 Then
+  k:=180/π
+ ElseIf getMode(2)=3 Then
+  k:=200/π
+ EndIf
+©32.3 Integrate "sin(t^2)" in radians.
+ Return nInt(sin(k*t^2),t,0,x)
+EndFunc

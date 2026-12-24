@@ -1,0 +1,11 @@
+Define LibPub expand_(s,v)=
+Func
+©29.1 Expand polynomial products and powers.
+©29.2 Products distribute over sums and powers through "^6" are expanded.
+©29.3 Quotient algebra, identities, factoring, and function transformations are not attempted.
+ Local txt
+©29.4 Normalize implicit multiplication and remove spaces.
+ txt:=h_insert_mult(s,v)
+©29.5 Expand and then apply only the bounded simplifier.
+ Return h_simplify(h_expand(txt,v),v)
+EndFunc

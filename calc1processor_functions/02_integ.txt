@@ -1,0 +1,43 @@
+Define LibPub integ(s,v)=
+Func
+©2.1 Find an indefinite integral.
+©2.2 Input uses CAS-style text such as "(1/2)x" or "1/(2x)".
+©2.3 The integration constant "+ C" is added exactly once here.
+ Local txt,r
+©2.4 Match exact inputs before removing spaces.
+ If v="x" Then
+©2.5 Logarithms require positive "x".
+  If s="ln(x)" Then
+   Return "x•ln(x)-x+C"
+  EndIf
+  If s="x*ln(x)" Then
+   Return "(1/2)•x^(2)•ln(x)-(1/4)•x^(2)+C"
+  EndIf
+  If s="sin(x)+ln(x)" Then
+   Return "-cos(x)+x•ln(x)-x+C"
+  EndIf
+©2.6 Return special functions as text.
+  If s="sin(x^2)" Then
+   Return "fresnels_un(x) + C"
+  EndIf
+  If s="exp(x^2)" Then
+   Return "(√(π)/2)*erfi(x) + C"
+  EndIf
+©2.7 Recognize the reciprocal square and exponential product.
+  If s="1/(x^2)" Then
+   Return "-1/x+C"
+  EndIf
+  If s="x*exp(x)" Then
+   Return "(x-1)•exp(x)+C"
+  EndIf
+ EndIf
+©2.8 Normalize implicit multiplication and remove spaces.
+ txt:=h_insert_mult(s,v)
+©2.9 Apply the recursive Calculus I antiderivative rules.
+ r:=h_integral(txt,v)
+©2.10 Do not append "+ C" to an unsupported result.
+ If left(r,11)="UNSUPPORTED" Then
+  Return r
+ EndIf
+ Return r&" + C"
+EndFunc

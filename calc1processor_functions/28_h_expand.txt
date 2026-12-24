@@ -1,0 +1,142 @@
+Define LibPriv h_expand(s,v)=
+Func
+©28.1 Expand products and small integer powers.
+ Local txt,p,op,a,b,ea,eb,n,i,r,u
+ txt:=h_strip_parens(s)
+©28.2 Expand each side of a top-level sum or difference.
+ p:=h_top_operator(txt,1)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  ea:=h_expand(a,v)
+  eb:=h_expand(b,v)
+  If op="+" Then
+   Return h_simplify(ea&"+"&eb,v)
+  EndIf
+  Return h_subtract(ea,eb,v)
+ EndIf
+©28.3 Distribute products and keep quotients.
+ p:=h_top_operator(txt,2)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  ea:=h_expand(a,v)
+  eb:=h_expand(b,v)
+  If op="*" Then
+   Return h_distribute(ea,eb,v)
+  EndIf
+©28.4 Distribute a nonzero numeric divisor over a sum.
+  If h_is_numeric(eb)=1 Then
+   If h_top_operator(ea,1)>0 Then
+    n:=h_eval_number(eb)
+    If n≠"0" and n≠"" Then
+     Return h_distribute(ea,h_eval_number("1/("&n&")"),v)
+    EndIf
+   EndIf
+  EndIf
+  Return h_simplify("("&ea&")/("&eb&")",v)
+ EndIf
+©28.5 Apply a leading minus after the power in "-x^2".
+ If left(txt,1)="-" and dim(txt)>1 Then
+  r:=h_expand(mid(txt,2),v)
+  If h_top_operator(r,1)>0 Then
+   Return h_subtract("0",r,v)
+  EndIf
+  Return h_negate(r)
+ EndIf
+©28.6 Expand powers from "^0" through "^6" by repeated distribution.
+ p:=h_top_operator(txt,3)
+ If p>0 Then
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  ea:=h_expand(a,v)
+  n:=h_bounded_int(b,6)
+  If n=0 Then
+   Return "1"
+  EndIf
+  If n=1 Then
+   Return ea
+  EndIf
+  If n>1 Then
+   r:=ea
+   For i,2,n
+    r:=h_distribute(r,ea,v)
+   EndFor
+   Return h_simplify(r,v)
+  EndIf
+  Return h_format_power(ea,b)
+ EndIf
+©28.7 Do not expand through elementary-function boundaries.
+ u:=h_function_arg(txt,"sqrt")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"asin")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"acos")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"atan")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"sinh")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"cosh")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"tanh")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"exp")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"sin")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"cos")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"tan")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"sec")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"csc")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"cot")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"log")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"abs")
+ If u≠"" Then
+  Return txt
+ EndIf
+ u:=h_function_arg(txt,"ln")
+ If u≠"" Then
+  Return txt
+ EndIf
+©28.8 Apply only local cleanup to an atomic or unsupported structure.
+ Return h_simplify(txt,v)
+EndFunc

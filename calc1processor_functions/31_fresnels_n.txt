@@ -1,0 +1,18 @@
+Define LibPub fresnels_n(x)=
+Func
+©31.1 Normalized Fresnel sine integral from "0" to "x".
+ Local t,k
+ If x=0 Then
+  Return 0
+ EndIf
+ t:=0
+©31.2 Express the phase "π/2" in the current angle unit.
+ k:=π/2
+ If getMode(2)=2 Then
+  k:=90
+ ElseIf getMode(2)=3 Then
+  k:=100
+ EndIf
+©31.3 Integrate "sin((π/2)*t^2)" in radians.
+ Return nInt(sin(k*t^2),t,0,x)
+EndFunc

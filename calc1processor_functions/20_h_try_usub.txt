@@ -1,0 +1,89 @@
+Define LibPriv h_try_usub(f,g,v)=
+Func
+©20.1 Try substitution by matching the inner derivative.
+ Local txt,u,du,n,n1,q,prim,p,a,b
+ txt:=h_strip_parens(g)
+ If h_top_operator(txt,1)>0 or h_top_operator(txt,2)>0 Then
+  Return ""
+ EndIf
+ prim:=""
+ u:=""
+©20.2 Recognize elementary outer functions.
+ u:=h_function_arg(txt,"sin")
+ If u≠"" Then
+  prim:="-cos("&u&")"
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"cos")
+  If u≠"" Then
+   prim:="sin("&u&")"
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"exp")
+  If u≠"" Then
+   prim:="exp("&u&")"
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"sqrt")
+  If u≠"" Then
+   prim:=h_scale_expr("2/3",h_format_power(u,"3/2"))
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"sec")
+  If u≠"" Then
+   prim:="ln(abs(sec("&u&")+tan("&u&")))"
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"csc")
+  If u≠"" Then
+   prim:="-ln(abs(csc("&u&")+cot("&u&")))"
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"tan")
+  If u≠"" Then
+   prim:="-ln(abs(cos("&u&")))"
+  EndIf
+ EndIf
+ If u="" Then
+  u:=h_function_arg(txt,"cot")
+  If u≠"" Then
+   prim:="ln(abs(sin("&u&")))"
+  EndIf
+ EndIf
+©20.3 Recognize an outer numeric power such as "(x^2+1)^3".
+ If u="" Then
+  p:=h_top_operator(txt,3)
+  If p>0 Then
+   a:=h_strip_parens(left(txt,p-1))
+   b:=h_strip_parens(mid(txt,p+1))
+   If h_is_numeric(b)=1 Then
+    n:=h_eval_number(b)
+    u:=a
+    If n="-1" Then
+     prim:="ln(abs("&u&"))"
+    Else
+     n1:=h_eval_number("("&n&")+1")
+     prim:=h_scale_expr(h_eval_number("1/("&n1&")"),h_format_power(u,n1))
+    EndIf
+   EndIf
+  EndIf
+ EndIf
+©20.4 Compare f with the derivative of the inner expression.
+ If u="" or prim="" Then
+  Return ""
+ EndIf
+ du:=h_derivative(u,v)
+ If left(du,11)="UNSUPPORTED" or du="0" Then
+  Return ""
+ EndIf
+ q:=h_term_ratio(f,du,v)
+ If q="" Then
+  Return ""
+ EndIf
+ Return h_scale_expr(q,prim)
+EndFunc

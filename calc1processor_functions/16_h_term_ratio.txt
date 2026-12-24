@@ -1,0 +1,28 @@
+Define LibPriv h_term_ratio(a,b,v)=
+Func
+©16.1 Divide coefficients of matching monomials.
+©16.2 This supports substitution patterns such as "x*cos(x^2)".
+ Local x,y,f,g
+©16.3 Allow a constant multiple of a nonzero constant.
+ If h_is_numeric(b)=1 Then
+  If h_eval_number(b)="0" or h_is_numeric(a)=0 Then
+   Return ""
+  EndIf
+  Return h_eval_number("("&a&")/("&b&")")
+ EndIf
+©16.4 Compare variable terms with the same exponent.
+ f:=h_insert_mult(a,v)
+ g:=h_insert_mult(b,v)
+ If f=h_negate(g) Then
+  Return "-1"
+ EndIf
+ If f=g Then
+  Return "1"
+ EndIf
+ x:=h_monomial(f,v)
+ y:=h_monomial(g,v)
+ If x[3]="1" and y[3]="1" and x[2]=y[2] and y[1]≠"0" Then
+  Return h_eval_number("("&x[1]&")/("&y[1]&")")
+ EndIf
+ Return ""
+EndFunc

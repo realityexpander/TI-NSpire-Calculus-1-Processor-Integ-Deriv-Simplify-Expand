@@ -1,0 +1,222 @@
+Define LibPriv h_simplify(s,v)=
+Func
+©24.1 Simplify one expression recursively.
+ Local txt,p,op,a,b,sa,sb,ma,mb,c,n,u
+ txt:=h_strip_parens(h_insert_mult(s,v))
+ If dim(txt)=0 Then
+  Return txt
+ EndIf
+©24.2 Reduce expressions that contain numeric arithmetic only.
+ If h_is_numeric(txt)=1 Then
+  Return h_eval_number(txt)
+ EndIf
+©24.3 Keep a leading "-" on the first term of a sum.
+ p:=h_top_operator(txt,1)
+ If left(txt,1)="-" and dim(txt)>1 Then
+  If p>0 Then
+   txt:="0"&txt
+   p:=p+1
+  Else
+   sa:=h_simplify(mid(txt,2),v)
+   If sa="0" Then
+    Return "0"
+   EndIf
+   If h_is_numeric(sa)=1 Then
+    Return h_eval_number("-("&sa&")")
+   EndIf
+   Return h_negate(sa)
+  EndIf
+ EndIf
+©24.4 Simplify top-level sums and differences.
+ If p>0 Then
+  u:=h_like_terms(txt,v)
+  If u≠"" Then
+   Return u
+  EndIf
+  op:=mid(txt,p,1)
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  sa:=h_simplify(a,v)
+  sb:=h_simplify(b,v)
+  If h_is_numeric(sa)=1 and h_is_numeric(sb)=1 Then
+   Return h_eval_number("("&sa&")"&op&"("&sb&")")
+  EndIf
+  If op="+" Then
+   If sa="0" Then
+    Return sb
+   EndIf
+   If sb="0" Then
+    Return sa
+   EndIf
+  Else
+   If sb="0" Then
+    Return sa
+   EndIf
+   If sa=sb Then
+    Return "0"
+   EndIf
+  EndIf
+©24.5 Combine two directly adjacent monomials with the same exponent.
+  ma:=h_monomial(h_insert_mult(sa,v),v)
+  mb:=h_monomial(h_insert_mult(sb,v),v)
+  If ma[3]="1" and mb[3]="1" and ma[2]=mb[2] Then
+   If op="+" Then
+    c:=h_eval_number("("&ma[1]&")+("&mb[1]&")")
+   Else
+    c:=h_eval_number("("&ma[1]&")-("&mb[1]&")")
+   EndIf
+   Return h_format_term(c,v,ma[2])
+  EndIf
+©24.6 Combine two identical adjacent non-monomial terms only for addition.
+  If op="+" and sa=sb Then
+   Return "2*("&sa&")"
+  EndIf
+  If op="+" Then
+   Return sa&"+"&sb
+  EndIf
+  Return sa&"-("&sb&")"
+ EndIf
+©24.7 Simplify top-level multiplication and division.
+ p:=h_top_operator(txt,2)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  sa:=h_simplify(a,v)
+  sb:=h_simplify(b,v)
+  If op="*" Then
+   If sa="0" or sb="0" Then
+    Return "0"
+   EndIf
+   If sa="1" Then
+    Return sb
+   EndIf
+   If sb="1" Then
+    Return sa
+   EndIf
+   If h_is_numeric(sa)=1 and h_is_numeric(sb)=1 Then
+    Return h_eval_number("("&sa&")*("&sb&")")
+   EndIf
+©24.8 Multiply monomials and numeric coefficients when the pattern is unambiguous.
+   ma:=h_monomial(h_insert_mult(sa,v),v)
+   mb:=h_monomial(h_insert_mult(sb,v),v)
+   If ma[3]="1" and mb[3]="1" Then
+    c:=h_eval_number("("&ma[1]&")*("&mb[1]&")")
+    n:=h_eval_number("("&ma[2]&")+("&mb[2]&")")
+    Return h_format_term(c,v,n)
+   EndIf
+   If h_is_numeric(sa)=1 and mb[3]="1" Then
+    c:=h_eval_number("("&sa&")*("&mb[1]&")")
+    Return h_format_term(c,v,mb[2])
+   EndIf
+   If h_is_numeric(sb)=1 and ma[3]="1" Then
+    c:=h_eval_number("("&sb&")*("&ma[1]&")")
+    Return h_format_term(c,v,ma[2])
+   EndIf
+   Return "("&sa&")*("&sb&")"
+  Else
+   If sb="1" Then
+    Return sa
+   EndIf
+   If h_is_numeric(sa)=1 and h_is_numeric(sb)=1 and sb≠"0" Then
+    Return h_eval_number("("&sa&")/("&sb&")")
+   EndIf
+©24.9 Divide a monomial by a known nonzero numeric constant.
+   ma:=h_monomial(h_insert_mult(sa,v),v)
+   If ma[3]="1" and h_is_numeric(sb)=1 and sb≠"0" Then
+    c:=h_eval_number("("&ma[1]&")/("&sb&")")
+    Return h_format_term(c,v,ma[2])
+   EndIf
+   Return "("&sa&")/("&sb&")"
+  EndIf
+ EndIf
+©24.10 Simplify powers only when the change is algebraically local and safe.
+ p:=h_top_operator(txt,3)
+ If p>0 Then
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  sa:=h_simplify(a,v)
+  sb:=h_simplify(b,v)
+  If sb="1" Then
+   Return sa
+  EndIf
+  If sb="0" and sa≠"0" Then
+   Return "1"
+  EndIf
+  If sa="1" Then
+   Return "1"
+  EndIf
+  Return h_format_power(sa,sb)
+ EndIf
+©24.11 Simplify arguments of supported elementary functions without applying identities.
+ u:=h_function_arg(txt,"sqrt")
+ If u≠"" Then
+  Return "sqrt("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"asin")
+ If u≠"" Then
+  Return "asin("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"acos")
+ If u≠"" Then
+  Return "acos("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"atan")
+ If u≠"" Then
+  Return "atan("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"sinh")
+ If u≠"" Then
+  Return "sinh("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"cosh")
+ If u≠"" Then
+  Return "cosh("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"tanh")
+ If u≠"" Then
+  Return "tanh("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"exp")
+ If u≠"" Then
+  Return "exp("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"sin")
+ If u≠"" Then
+  Return "sin("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"cos")
+ If u≠"" Then
+  Return "cos("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"tan")
+ If u≠"" Then
+  Return "tan("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"sec")
+ If u≠"" Then
+  Return "sec("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"csc")
+ If u≠"" Then
+  Return "csc("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"cot")
+ If u≠"" Then
+  Return "cot("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"log")
+ If u≠"" Then
+  Return "log("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"abs")
+ If u≠"" Then
+  Return "abs("&h_simplify(u,v)&")"
+ EndIf
+ u:=h_function_arg(txt,"ln")
+ If u≠"" Then
+  Return "ln("&h_simplify(u,v)&")"
+ EndIf
+©24.12 Keep unrecognized expressions unchanged.
+ Return txt
+EndFunc

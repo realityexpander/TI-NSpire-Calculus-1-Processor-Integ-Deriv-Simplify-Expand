@@ -1,0 +1,59 @@
+Define LibPriv h_function_at(s,p)=
+Func
+©5.1 Read the function name starting at "p".
+©5.2 Longer names are tested first so "asin(" is not confused with "sin(".
+ Local z
+ z:=mid(s,p)
+ If left(z,5)="sqrt(" Then
+  Return "sqrt"
+ EndIf
+ If left(z,5)="asin(" Then
+  Return "asin"
+ EndIf
+ If left(z,5)="acos(" Then
+  Return "acos"
+ EndIf
+ If left(z,5)="atan(" Then
+  Return "atan"
+ EndIf
+ If left(z,5)="sinh(" Then
+  Return "sinh"
+ EndIf
+ If left(z,5)="cosh(" Then
+  Return "cosh"
+ EndIf
+ If left(z,5)="tanh(" Then
+  Return "tanh"
+ EndIf
+ If left(z,4)="exp(" Then
+  Return "exp"
+ EndIf
+ If left(z,4)="sin(" Then
+  Return "sin"
+ EndIf
+ If left(z,4)="cos(" Then
+  Return "cos"
+ EndIf
+ If left(z,4)="tan(" Then
+  Return "tan"
+ EndIf
+ If left(z,4)="sec(" Then
+  Return "sec"
+ EndIf
+ If left(z,4)="csc(" Then
+  Return "csc"
+ EndIf
+ If left(z,4)="cot(" Then
+  Return "cot"
+ EndIf
+ If left(z,4)="log(" Then
+  Return "log"
+ EndIf
+ If left(z,4)="abs(" Then
+  Return "abs"
+ EndIf
+ If left(z,3)="ln(" Then
+  Return "ln"
+ EndIf
+ Return ""
+EndFunc

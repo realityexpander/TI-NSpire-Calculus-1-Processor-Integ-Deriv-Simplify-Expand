@@ -1,0 +1,47 @@
+Define LibPriv h_scale_expr(c,body)=
+Func
+©17.1 Scale an expression by a number.
+ Local a,p,b
+ a:=h_eval_number(c)
+ If a="" Then
+  a:=h_strip_parens(c)
+ EndIf
+ If a="0" Then
+  Return "0"
+ EndIf
+ If a="1" Then
+  Return body
+ EndIf
+ If a="-1" Then
+  Return "-("&body&")"
+ EndIf
+©17.2 A sum that contains a power still needs parentheses.
+ If h_top_operator(body,1)>0 Then
+  Return h_wrap_coeff(a)&"*("&body&")"
+ EndIf
+©17.3 Combine numeric factors without expanding the expression.
+ p:=h_top_operator(body,2)
+ If h_is_numeric(a)=1 Then
+  If left(body,1)="-" and dim(body)>1 Then
+   b:=h_eval_number("-1*("&a&")")
+   Return h_scale_expr(b,h_strip_parens(mid(body,2)))
+  EndIf
+  If p>0 Then
+   If mid(body,p,1)="*" Then
+    b:=left(body,p-1)
+    If h_is_numeric(b)=1 Then
+     b:=h_eval_number("("&a&")*("&b&")")
+     Return h_scale_expr(b,mid(body,p+1))
+    EndIf
+   EndIf
+  EndIf
+ EndIf
+©17.4 Keep functions such as "ln(abs(x))" readable.
+ If p=0 and inString(body,"(")>1 and right(body,1)=")" Then
+  Return h_wrap_coeff(a)&"*"&body
+ EndIf
+ If h_top_operator(body,3)>0 Then
+  Return h_wrap_coeff(a)&"*"&body
+ EndIf
+ Return h_wrap_coeff(a)&"*("&body&")"
+EndFunc

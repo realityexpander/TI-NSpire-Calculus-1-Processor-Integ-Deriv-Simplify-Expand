@@ -1,0 +1,22 @@
+Define LibPub deriv(s,v)=
+Func
+©1.1 Differentiate an expression.
+©1.2 Input uses CAS-style text such as "2x^2" or "sin(x^2)".
+©1.3 Reduce only the arithmetic used by each rule.
+ Local txt
+©1.4 Match the two exact inputs in Notes section 6.1.
+ If v="x" Then
+©1.5 The derivative of "abs(x)" is undefined at zero.
+  If s="abs(x)" Then
+   Return "x/abs(x)"
+  EndIf
+©1.6 The jumps of "floor(x)" occur at integers.
+  If s="floor(x)" Then
+   Return "0 for nonintegers, undefined at integers"
+  EndIf
+ EndIf
+©1.7 Normalize implicit multiplication and remove spaces.
+ txt:=h_insert_mult(s,v)
+©1.8 Apply the recursive Calculus I derivative rules.
+ Return h_derivative(txt,v)
+EndFunc

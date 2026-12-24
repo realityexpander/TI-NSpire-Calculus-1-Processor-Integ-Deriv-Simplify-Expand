@@ -1,0 +1,59 @@
+Define LibPriv h_int_trig(a,b,v)=
+Func
+©35.1 Match two sines or cosines with the same argument.
+ Local f,g,u,du,m,w,q,r,sgn
+ f:="sin"
+ g:="cos"
+ u:=h_function_arg(a,f)
+ If u="" Then
+  f:="cos"
+  g:="sin"
+  u:=h_function_arg(a,f)
+ EndIf
+ If u="" Then
+  Return ""
+ EndIf
+ If h_function_arg(b,g)=u Then
+  sgn:=0
+ ElseIf h_function_arg(b,f)=u Then
+  sgn:=1
+  If f="sin" Then
+   sgn:=−1
+  EndIf
+ Else
+  Return ""
+ EndIf
+©35.2 The angle must have a constant nonzero slope.
+ du:=h_derivative(u,v)
+ If h_is_numeric(du)=0 Then
+  Return ""
+ EndIf
+ du:=h_eval_number(du)
+ If du="0" Then
+  Return ""
+ EndIf
+©35.3 Keep shifts grouped when doubling the angle.
+ w:="2*("&u&")"
+ m:=h_monomial(u,v)
+ If m[3]="1" and m[2]="1" Then
+  w:=h_insert_mult(h_format_term(h_eval_number("2*("&du&")"),v,"1"),v)
+ EndIf
+©35.4 Use "sin(u)*cos(u)=sin(2*u)/2".
+ If sgn=0 Then
+  q:=h_eval_number("-1/(4*("&du&"))")
+  Return h_scale_expr(q,"cos("&w&")")
+ EndIf
+©35.5 Use power reduction for "sin(u)^2" and "cos(u)^2".
+ q:=h_eval_number("1/(4*("&du&"))")
+ If left(q,1)="-" Then
+  sgn:=0-sgn
+  q:=mid(q,2)
+ EndIf
+ r:=h_format_term("1/2",v,"1")
+ If sgn=1 Then
+  r:=r&"+"
+ Else
+  r:=r&"-"
+ EndIf
+ Return r&h_scale_expr(q,"sin("&w&")")
+EndFunc

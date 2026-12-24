@@ -1,0 +1,26 @@
+Define LibPriv h_has_variable(s,v)=
+Func
+©9.1 Find the variable outside function names.
+©9.2 For example variable "x" does not match the "x" inside "exp(".
+ Local i,c,p,n
+ If dim(v)≠1 Then
+  Return 0
+ EndIf
+ For i,1,dim(s)
+  c:=mid(s,i,1)
+  If c=v Then
+   p:=""
+   n:=""
+   If i>1 Then
+    p:=mid(s,i-1,1)
+   EndIf
+   If i<dim(s) Then
+    n:=mid(s,i+1,1)
+   EndIf
+   If h_is_letter(p)=0 and h_is_letter(n)=0 Then
+    Return 1
+   EndIf
+  EndIf
+ EndFor
+ Return 0
+EndFunc

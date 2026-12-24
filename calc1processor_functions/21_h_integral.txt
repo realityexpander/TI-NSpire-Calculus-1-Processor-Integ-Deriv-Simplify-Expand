@@ -1,0 +1,319 @@
+Define LibPriv h_integral(s,v)=
+Func
+©21.1 Apply integration rules recursively.
+ Local txt,p,op,a,b,ia,ib,m,n,n1,c,u,du,r,den,x,y
+ txt:=h_strip_parens(s)
+©21.2 A constant integrates to the constant times the requested variable.
+ If h_has_variable(txt,v)=0 Then
+  If h_is_numeric(txt)=1 Then
+   Return h_format_term(h_eval_number(txt),v,"1")
+  EndIf
+  Return "("&txt&")*"&v
+ EndIf
+©21.3 Apply linearity to top-level sums and differences.
+ p:=h_top_operator(txt,1)
+ If p>0 Then
+  op:=mid(txt,p,1)
+  a:=left(txt,p-1)
+  b:=mid(txt,p+1)
+  ia:=h_integral(a,v)
+  ib:=h_integral(b,v)
+  If left(ia,11)="UNSUPPORTED" or left(ib,11)="UNSUPPORTED" Then
+   Return "UNSUPPORTED("&txt&")"
+  EndIf
+  If op="+" Then
+   Return ia&"+"&ib
+  Else
+   Return ia&"-("&ib&")"
+  EndIf
+ EndIf
+©21.4 Apply the power rule directly to monomials "c*x^n".
+ m:=h_monomial(txt,v)
+ If m[3]="1" Then
+  n:=m[2]
+  If n="-1" Then
+   Return h_scale_expr(m[1],"ln(abs("&v&"))")
+  EndIf
+  n1:=h_eval_number("("&n&")+1")
+  c:=h_eval_number("("&m[1]&")/("&n1&")")
+  Return h_format_term(c,v,n1)
+ EndIf
+©21.5 Negate the primitive before adding the integration constant.
+ If left(txt,1)="-" and dim(txt)>1 Then
+  Return h_negate(h_integral(mid(txt,2),v))
+ EndIf
+ p:=h_top_operator(txt,2)
+ If p>0 Then
+  If mid(txt,p,1)="/" Then
+   a:=h_strip_parens(left(txt,p-1))
+   den:=h_strip_parens(mid(txt,p+1))
+©21.6 Divide an integrable expression by a nonzero constant.
+   If h_is_numeric(den)=1 Then
+    c:=h_eval_number(den)
+    If c≠"0" Then
+     r:=h_integral(a,v)
+     If left(r,11)≠"UNSUPPORTED" Then
+      Return h_scale_expr(h_eval_number("1/("&c&")"),r)
+     EndIf
+    EndIf
+    Return "UNSUPPORTED("&txt&")"
+   EndIf
+   If h_is_numeric(a)=1 Then
+©21.7 Recognize a constant numerator over a general linear denominator.
+    du:=h_derivative(den,v)
+    If h_has_variable(du,v)=0 and h_is_numeric(du)=1 and du≠"0" Then
+     c:=h_eval_number("("&a&")/("&du&")")
+     Return h_scale_expr(c,"ln(abs("&den&"))")
+    EndIf
+©21.8 Recognize the inverse-tangent pattern "1/(1+u^2)" when "u'" is constant.
+    p:=h_top_operator(den,1)
+    If p>0 Then
+     If mid(den,p,1)="+" Then
+      x:=h_strip_parens(left(den,p-1))
+      y:=h_strip_parens(mid(den,p+1))
+      If x="1" Then
+       u:=y
+      ElseIf y="1" Then
+       u:=x
+      Else
+       u:=""
+      EndIf
+      u:=h_square_arg(u,v)
+      If u≠"" Then
+       du:=h_derivative(u,v)
+       If h_is_numeric(du)=1 Then
+        du:=h_eval_number(du)
+        If du≠"0" Then
+         c:=h_eval_number("("&a&")/("&du&")")
+         Return h_scale_expr(c,"atan("&u&")")
+        EndIf
+       EndIf
+      EndIf
+     EndIf
+    EndIf
+©21.9 Recognize the inverse-sine pattern "1/sqrt(1-u^2)" when "u'" is constant.
+    u:=h_function_arg(den,"sqrt")
+    If u≠"" Then
+     p:=h_top_operator(u,1)
+     If p>0 Then
+      If mid(u,p,1)="-" and h_strip_parens(left(u,p-1))="1" Then
+       x:=h_square_arg(mid(u,p+1),v)
+       If x≠"" Then
+        du:=h_derivative(x,v)
+        If h_is_numeric(du)=1 Then
+         du:=h_eval_number(du)
+         If du≠"0" Then
+          c:=h_eval_number("("&a&")/("&du&")")
+          Return h_scale_expr(c,"asin("&x&")")
+         EndIf
+        EndIf
+       EndIf
+      EndIf
+     EndIf
+    EndIf
+   EndIf
+©21.10 Match a numerator to the derivative of a denominator.
+   b:="("&den&")^(-1)"
+   If h_top_operator(den,1)=0 and h_top_operator(den,2)=0 and left(den,1)≠"-" Then
+    p:=h_top_operator(den,3)
+    If p>0 Then
+     n:=h_eval_number(mid(den,p+1))
+     If n≠"" Then
+      u:=h_strip_parens(left(den,p-1))
+      n:=h_eval_number("-1*("&n&")")
+      b:="("&u&")^("&n&")"
+     EndIf
+    EndIf
+   EndIf
+   u:=h_function_arg(den,"sqrt")
+   If u≠"" Then
+    b:="("&u&")^(-1/2)"
+   EndIf
+   r:=h_try_usub(a,b,v)
+   If r≠"" Then
+    Return r
+   EndIf
+   Return "UNSUPPORTED("&txt&")"
+  EndIf
+ EndIf
+©21.11 Apply constant-multiple rules or try a single-factor "u" substitution.
+ p:=h_top_operator(txt,2)
+ If p>0 Then
+  If mid(txt,p,1)="*" Then
+   a:=left(txt,p-1)
+   b:=mid(txt,p+1)
+   If h_has_variable(a,v)=0 and h_is_numeric(a)=1 Then
+    r:=h_integral(b,v)
+    If left(r,11)≠"UNSUPPORTED" Then
+     Return h_scale_expr(a,r)
+    EndIf
+   EndIf
+   If h_has_variable(b,v)=0 and h_is_numeric(b)=1 Then
+    r:=h_integral(a,v)
+    If left(r,11)≠"UNSUPPORTED" Then
+     Return h_scale_expr(b,r)
+    EndIf
+   EndIf
+©21.12 Recognize the basic products "sec(u)*tan(u)" and "csc(u)*cot(u)".
+   u:=h_function_arg(a,"sec")
+   If u≠"" and b="tan("&u&")" Then
+    du:=h_derivative(u,v)
+    If h_is_numeric(du)=1 and du≠"0" Then
+     Return h_scale_expr(h_eval_number("1/("&du&")"),"sec("&u&")")
+    EndIf
+   EndIf
+   u:=h_function_arg(b,"sec")
+   If u≠"" and a="tan("&u&")" Then
+    du:=h_derivative(u,v)
+    If h_is_numeric(du)=1 and du≠"0" Then
+     Return h_scale_expr(h_eval_number("1/("&du&")"),"sec("&u&")")
+    EndIf
+   EndIf
+   u:=h_function_arg(a,"csc")
+   If u≠"" and b="cot("&u&")" Then
+    du:=h_derivative(u,v)
+    If h_is_numeric(du)=1 and du≠"0" Then
+     Return h_scale_expr(h_eval_number("-1/("&du&")"),"csc("&u&")")
+    EndIf
+   EndIf
+   u:=h_function_arg(b,"csc")
+   If u≠"" and a="cot("&u&")" Then
+    du:=h_derivative(u,v)
+    If h_is_numeric(du)=1 and du≠"0" Then
+     Return h_scale_expr(h_eval_number("-1/("&du&")"),"csc("&u&")")
+    EndIf
+   EndIf
+©21.13 Try double-angle and power-reduction identities.
+   r:=h_int_trig(a,b,v)
+   If r≠"" Then
+    Return r
+   EndIf
+©21.14 Try substitution in either order before distribution.
+   r:=h_try_usub(a,b,v)
+   If r≠"" Then
+    Return r
+   EndIf
+   r:=h_try_usub(b,a,v)
+   If r≠"" Then
+    Return r
+   EndIf
+©21.15 Distribute only small polynomial products.
+   r:=h_int_poly(a,b,v)
+   If r≠"" Then
+    Return r
+   EndIf
+   Return "UNSUPPORTED("&txt&")"
+  EndIf
+ EndIf
+©21.16 Integrate elementary functions whose inner derivative is a numeric constant.
+ u:=h_function_arg(txt,"sin")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   Return h_scale_expr(h_eval_number("-1/("&du&")"),"cos("&u&")")
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"cos")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   Return h_scale_expr(h_eval_number("1/("&du&")"),"sin("&u&")")
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"exp")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   Return h_scale_expr(h_eval_number("1/("&du&")"),"exp("&u&")")
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"tan")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   Return h_scale_expr(h_eval_number("-1/("&du&")"),"ln(abs(cos("&u&")))")
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"cot")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   Return h_scale_expr(h_eval_number("1/("&du&")"),"ln(abs(sin("&u&")))")
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"sec")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   r:="ln(abs(sec("&u&")+tan("&u&")))"
+   Return h_scale_expr(h_eval_number("1/("&du&")"),r)
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"csc")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   r:="ln(abs(csc("&u&")+cot("&u&")))"
+   Return h_scale_expr(h_eval_number("-1/("&du&")"),r)
+  EndIf
+ EndIf
+ u:=h_function_arg(txt,"sqrt")
+ If u≠"" Then
+  du:=h_derivative(u,v)
+  If h_is_numeric(du)=1 and du≠"0" Then
+   c:=h_eval_number("2/(3*("&du&"))")
+   Return h_scale_expr(c,h_format_power(u,"3/2"))
+  EndIf
+ EndIf
+©21.17 Integrate a numeric power whose inner derivative is a numeric constant.
+ p:=h_top_operator(txt,3)
+ If p>0 Then
+  a:=h_strip_parens(left(txt,p-1))
+  b:=h_strip_parens(mid(txt,p+1))
+  If h_is_numeric(b)=1 Then
+   n:=h_eval_number(b)
+   If n="2" Then
+©21.18 Reduce squared sines and cosines before testing reciprocals.
+    r:=h_int_trig(a,a,v)
+    If r≠"" Then
+     Return r
+    EndIf
+    u:=h_function_arg(a,"sec")
+    If u≠"" Then
+     du:=h_derivative(u,v)
+     If h_is_numeric(du)=1 and du≠"0" Then
+      Return h_scale_expr(h_eval_number("1/("&du&")"),"tan("&u&")")
+     EndIf
+    EndIf
+    u:=h_function_arg(a,"csc")
+    If u≠"" Then
+     du:=h_derivative(u,v)
+     If h_is_numeric(du)=1 and du≠"0" Then
+      Return h_scale_expr(h_eval_number("-1/("&du&")"),"cot("&u&")")
+     EndIf
+    EndIf
+   EndIf
+   du:=h_derivative(a,v)
+   If h_is_numeric(du)=1 and du≠"0" Then
+    If n="-1" Then
+     Return h_scale_expr(h_eval_number("1/("&du&")"),"ln(abs("&a&"))")
+    EndIf
+    n1:=h_eval_number("("&n&")+1")
+    c:=h_eval_number("1/(("&du&")*("&n1&"))")
+    Return h_scale_expr(c,h_format_power(a,n1))
+   EndIf
+  EndIf
+©21.19 Integrate constant-base exponentials such as "2^x".
+  If h_has_variable(a,v)=0 Then
+   du:=h_derivative(b,v)
+   If h_is_numeric(du)=1 and du≠"0" Then
+    If a="e" Then
+     Return h_scale_expr(h_eval_number("1/("&du&")"),txt)
+    EndIf
+    Return "("&txt&")/(("&du&")*ln("&a&"))"
+   EndIf
+  EndIf
+ EndIf
+©21.20 Return an explicit marker for patterns outside the bounded rule set.
+ Return "UNSUPPORTED("&txt&")"
+EndFunc

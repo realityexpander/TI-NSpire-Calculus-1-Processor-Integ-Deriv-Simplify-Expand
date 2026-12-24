@@ -1,0 +1,11 @@
+Define LibPriv h_is_letter(c)=
+Func
+©4.1 Test for one lowercase letter.
+ If dim(c)≠1 Then
+  Return 0
+ EndIf
+ If inString("abcdefghijklmnopqrstuvwxyz",c)>0 Then
+  Return 1
+ EndIf
+ Return 0
+EndFunc
