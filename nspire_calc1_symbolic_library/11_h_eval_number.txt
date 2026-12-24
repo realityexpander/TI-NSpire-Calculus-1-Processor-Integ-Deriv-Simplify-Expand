@@ -1,9 +1,0 @@
-Define LibPriv h_eval_number(s)=
-Func
-©11.1 Evaluate numbers after "h_is_numeric" checks the text.
-©11.2 Use numeric arithmetic for coefficients.
- If h_is_numeric(s)=0 Then
-  Return ""
- EndIf
- Return string(expr(s))
-EndFunc
