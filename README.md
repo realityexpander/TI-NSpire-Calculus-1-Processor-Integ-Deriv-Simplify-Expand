@@ -2,7 +2,12 @@
 
 **TI-Nspire CX II · Non-CAS · TI-BASIC**
 
-Calc 1 Processor applies algebra and calculus rules to single-variable expressions. Enter `integ("2x*cos(x^2)","x")` to get `sin(x^2) + C`. Change the leading factor from `2x` to `x` and the answer picks up a factor of `1/2`. That pair is a quick way to see how the library handles substitution.
+Calc 1 Processor applies algebra and calculus rules to single-variable expressions. Evaluates symbolic Derivatives, Integrals, algebraic expansions, algebraic simplications. Without CAS support, ie: on NON-CAS calculators!
+
+Enter `integ("2x*cos(x^2)","x")` to get `sin(x^2) + C`. Change the leading factor from `2x` to `x` and the answer picks up a factor of `1/2`. That pair is a quick way to see how the library handles substitution.
+
+<img width="476" height="356" alt="image" src="https://github.com/user-attachments/assets/90693c84-0e36-4e1a-9a0a-1a7bc1046d99" />
+
 
 link to conversation: https://chatgpt.com/share/6b2cb1e5-e220-83ea-bb88-b2471168768d
 
